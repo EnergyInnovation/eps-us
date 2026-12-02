@@ -376,6 +376,14 @@ Additional Fuel Use by Fuel and Technology due to LCFS with Elec Eff Adj[Vehicle
 	~	BTU
 	~		|
 
+Additional Fuel Used by Converted CHP Systems[Industry Category,Industrial Fuel]=
+	Industrial Heat Fuel Converted to CHP[Industry Category,Industrial Fuel]
+	* ICEpUCHF Industrial CHP Electricity per Unit Converted Heat Fuel
+	* ICIHR Industrial CHP Incremental Heat Rate
+	~	BTU
+	~	Fuel burned to make the electricity, on top of the fuel the converted boilers already burned for their heat. It is the same fuel the converted heat used.
+	|
+
 Additional LCFS Percentage=
 	0
 	~	Dmnl [0,1]
@@ -1049,6 +1057,8 @@ Amount Spent on Industry Fuels[Industry Category,Industrial Fuel]=
 	Purchased Industrial Fuel Use for Energy Purposes[Industry Category,Industrial Fuel]
 	  * Industrial Fuel Cost per Unit Energy[Industry Category,Industrial Fuel]
 	
+	+ Change in Industrial CHP Standby Charges by Fuel[Industry Category,Industrial Fuel]
+	
 	+ (Byproduct Fuel Used by Industry[Industry Category,Industrial Fuel]
 	    + Flared Byproduct Fuel[Industry Category,Industrial Fuel])
 	  * Industrial Fuel Carbon Tax Amount per Unit Energy[Industry Category,Industrial Fuel\
@@ -1076,7 +1086,9 @@ Amount Spent on Industry Fuels[Industry Category,Industrial Fuel]=
 		industry actually pays for feedstock (see Industrial Feedstock Price \
 		Ratio). All other feedstock, including changes that follow production, \
 		keeps the delivered price, so BAU cash flows and the unit cost of \
-		feedstock are unchanged.
+		feedstock are unchanged. Changes in industrial CHP standby charges are \
+		added to electricity spending here and not in the BAU twin, because the \
+		BAU charges are already inside the electricity price data.
 	|
 
 Amount Spent on New Building Components[Building Type,Building Component]=
@@ -10242,6 +10254,18 @@ BAU Fraction of CO2 Captured by Industry[Industry Category,Emissions Type]=
 	~	Dmnl
 	~		|
 
+BAU Fraction of Eligible Heat Fuel Used in CHP[Industry Category,Industrial Fuel]=
+	MIN(
+	  1,
+	  ZIDZ(
+	    SYICFU Start Year Industrial CHP Fuel Use[Industry Category,Industrial Fuel],
+	    Start Year BAU Industrial CHP Eligible Heat Fuel Use[Industry Category,Industrial Fuel]
+	  )
+	)
+	~	Dmnl
+	~	Capped at 1 for the few industry and fuel pairs where the CHP plants report more of a fuel than the model's industry burns in CHP-eligible processes; CHP output there is scaled down to fit.
+	|
+
 BAU Fraction of Expected Capacity Factors Achieved[Electricity Source]=
 	ZIDZ(
 	  SUM(BAU Achieved Capacity Factors by Hour[Electricity Timeslice!,Hour!,Electricity Source\
@@ -11828,6 +11852,35 @@ BAU Incremental Revenue for Cost Effectiveness Additions without CES[Electricity
 	~	$/MW
 	~		|
 
+BAU Industrial CHP Electricity Generation[Industry Category]=
+	SUM(
+	  BAU Industrial CHP Fuel Use[Industry Category,Industrial Fuel!]
+	  * Industrial CHP Electricity Output per Unit Fuel[Industry Category,Industrial Fuel!]
+	)
+	~	MW*hour
+	~	
+	|
+
+BAU Industrial CHP Eligible Heat Fuel Use[Industry Category,Industrial Fuel] :EXCEPT:    [Industry Category,electricity if],[Industry Category,heat if]=
+	SUM(
+	  BAU Industrial Equipment Energy Use by Fuel Type and Process[Industry Category,Industrial Fuel,Industrial Process!]
+	  * ICEP Industrial CHP Eligible Processes[Industry Category,Industrial Process!]
+	) ~~|
+BAU Industrial CHP Eligible Heat Fuel Use[Industry Category,electricity if]=
+	0 ~~|
+BAU Industrial CHP Eligible Heat Fuel Use[Industry Category,heat if]=
+	0
+	~	BTU
+	~	
+	|
+
+BAU Industrial CHP Fuel Use[Industry Category,Industrial Fuel]=
+	BAU Fraction of Eligible Heat Fuel Used in CHP[Industry Category,Industrial Fuel]
+	* BAU Industrial CHP Eligible Heat Fuel Use[Industry Category,Industrial Fuel]
+	~	BTU
+	~	
+	|
+
 BAU Industrial Clean Heat Production Subsidy Amount Paid[Industry Category] :EXCEPT: \
 		[iron and steel 241]=
 	SUM(
@@ -13115,6 +13168,16 @@ BAU Last Year Fuel Production Mapped to ISIC Codes[ISIC Code]= DELAY FIXED (
 	BAU Fuel Production Mapped to ISIC Codes[ISIC Code])
 	~	BTU
 	~		|
+
+BAU Last Year Generation from Sources Supplying District Heat CHP= DELAY FIXED(
+	SUM(
+	  BAU Electricity Generation by Type[Electricity Source!]
+	  * BESSDHC Boolean Electricity Sources Supplying District Heat CHP[Electricity Source!]
+	),
+	1, 0)
+	~	MW*hour
+	~	
+	|
 
 BAU Last Year Grid and Hybrid Battery Storage Available for Load Shifting[Electricity Timeslice\
 		]=
@@ -21249,6 +21312,8 @@ BAU Total Electricity Demand by Hour before Net Imports[Electricity Timeslice,Ho
 		,Hour]
 	-SUM(BAU Hourly Output from Distributed Electricity Capacity[Electricity Source!,Electricity Timeslice\
 		,Hour])
+	- SUM(Industrial CHP Electricity Sold to Grid[Industry Category!])
+	  * Flat Hourly Load Factor
 	+ BAU Thermal Battery Grid Charging Electricity Demand by Hour[Electricity Timeslice\
 		,Hour]
 	~	MW*hr
@@ -23694,6 +23759,16 @@ BESoP BAU Export Share of Production[ISIC Code]=
 	)
 	~	Dmnl
 	~		|
+
+BESSDHC Boolean Electricity Sources Supplying District Heat CHP[Electricity Source]=
+	GET DIRECT CONSTANTS(
+	   'InputData/dist-heat/BESSDHC/BESSDHC.csv',
+	   ',',
+	   'B2*'
+	)
+	~	Dmnl
+	~	
+	|
 
 BEVGB BAU Fraction of EVs Used for Grid Balancing on Average Day:=
 	GET DIRECT DATA(
@@ -33354,6 +33429,27 @@ Change in Imports of Nonenergy Products[Industry Category]=
 	~	$
 	~		|
 
+Change in Industrial CHP Standby Charges[Industry Category]=
+	Industrial Fuel Cost per Unit Energy[Industry Category,electricity if]
+	/ MWh per BTU
+	* (
+	    Industrial CHP Standby Charge Share after Policies
+	    * Industrial CHP Electricity Generation[Industry Category]
+	    - ICSCS Industrial CHP Standby Charge Share
+	    * BAU Industrial CHP Electricity Generation[Industry Category]
+	  )
+	~	$
+	~	Standby charges move with CHP output and with the standby reform lever. The BAU fleet's charges are already in the industrial electricity price data, so only the change is booked, as extra electricity spending paid to electricity suppliers. Both terms use this year's electricity price, so a price change alone does not change standby payments.
+	|
+
+Change in Industrial CHP Standby Charges by Fuel[Industry Category,Industrial Fuel] :EXCEPT: [Industry Category,electricity if]=
+	0 ~~|
+Change in Industrial CHP Standby Charges by Fuel[Industry Category,electricity if]=
+	Change in Industrial CHP Standby Charges[Industry Category]
+	~	$
+	~	
+	|
+
 Change in Industrial Clean Heat Investment Subsidies Paid[Industry Category]=
 	Clean Industrial Heat Investment Subsidy Amount Paid[Industry Category]
 	- BAU Clean Industrial Heat Investment Subsidy Amount Paid[Industry Category]
@@ -33392,6 +33488,24 @@ Change in Industrial Fuel Equipment Purchase Spending[Industry Category]=
 	- BAU New Industrial Fuel Equipment Purchase Cost[Industry Category]
 	~	$
 	~		|
+
+Change in Industrial Fuel Use due to CHP[Industry Category,Industrial Fuel] :EXCEPT:    [Industry Category,electricity if]=
+	Additional Fuel Used by Converted CHP Systems[Industry Category,Industrial Fuel] ~~|
+Change in Industrial Fuel Use due to CHP[Industry Category,electricity if]=
+	Change in Industrial Grid Electricity Use due to CHP[Industry Category]
+	~	BTU
+	~	
+	|
+
+Change in Industrial Grid Electricity Use due to CHP[Industry Category]=
+	(
+	  BAU Industrial CHP Electricity Generation[Industry Category]
+	  - Industrial CHP Electricity Generation[Industry Category]
+	)
+	/ MWh per BTU
+	~	BTU
+	~	Industrial electricity in the input data is grid purchases only, so CHP output the plants no longer make (or new CHP output) changes what they buy from the grid.
+	|
 
 Change in Industry Sector Carbon Tax Rebate due to CCS[Industry Category]=
 	Industry Sector Carbon Tax Rebate due to CCS[Industry Category]
@@ -38153,6 +38267,20 @@ demographic trait excluding age bracket:
 	nonhispanic
 	~	
 	~		|
+
+Deployed Fraction of Industrial CHP Conversion Potential[Industry Category,Measure Cost Level]=
+	MIN(
+	  1,
+	  MAX(
+	    0,
+	    Last Year Deployed Fraction of Industrial CHP Conversion Potential[Industry Category,Measure Cost Level]
+	    + New Industrial CHP Conversion This Year[Industry Category,Measure Cost Level] * One Year
+	    - Industrial CHP Conversion Retired This Year[Industry Category,Measure Cost Level] * One Year
+	  )
+	)
+	~	Dmnl
+	~	
+	|
 
 Deployed Fraction of Process Efficiency Measure Potential[Industry Category,Process Efficiency Measure\
 		,Measure Cost Level]=
@@ -43558,6 +43686,28 @@ Flared Byproduct Fuel[Industry Category,Industrial Fuel]=
 		the industry's energy-related emissions and it pays carbon tax.
 	|
 
+Flat Hourly Load Factor=
+	1
+	/ (SUM(SHELF Days per Electricity Timeslice[Electricity Timeslice!]) * ELMCOUNT(Hour))
+	~	Dmnl
+	~	Share of annual output in each modeled hour for something that runs evenly all year, such as industrial CHP.
+	|
+
+Fleet Availability Factor for District Heat CHP=
+	IF THEN ELSE(
+	  BAU Last Year Generation from Sources Supplying District Heat CHP <= 0,
+	
+	  1,
+	
+	  MIN(1,
+	    Last Year Generation from Sources Supplying District Heat CHP
+	    / BAU Last Year Generation from Sources Supplying District Heat CHP
+	  )
+	)
+	~	Dmnl
+	~	Where district heat CHP sits at power plants, heat from CHP falls when those plants generate less than in the BAU case. Uses last year's generation to avoid a same-year loop through district heat electricity demand.
+	|
+
 Fleet Average Capacity Factor x Hours per Year by Power Plant Type[Electricity Source\
 		]=
 	SUM(
@@ -44825,6 +44975,7 @@ Fraction of Direct Air Capture Potential Achieved This Year=
 
 Fraction of District Heat from CHP[Industrial Fuel]=
 	BFoHfC BAU Fraction of Heat from CHP[Industrial Fuel]
+	* Fleet Availability Factor for District Heat CHP
 	+ (1 - BFoHfC BAU Fraction of Heat from CHP[Industrial Fuel])
 	  * Fraction of Non CHP Heat Production Converted to CHP This Year
 	~	Dmnl
@@ -45171,6 +45322,15 @@ Fraction of Improved Forest Management Achieved This Year=
 	* Selected Policy Implementation Schedule[land forest management X]
 	~	Dmnl
 	~		|
+
+Fraction of Industrial CHP Conversion Potential Deployed[Industry Category]=
+	SUM(
+	  MCLS Measure Cost Level Share[Measure Cost Level!]
+	  * Deployed Fraction of Industrial CHP Conversion Potential[Industry Category,Measure Cost Level!]
+	)
+	~	Dmnl
+	~	
+	|
 
 Fraction of Industrial Combustion Fuel Use Avoided by Efficiency Measures[Industry Category\
 		]=
@@ -49235,6 +49395,69 @@ Hypothetical Hourly Electricity Capacity Factor for Least Cost Dispatch without 
 	~	Dmnl
 	~		|
 
+ICBEB Industrial CHP Boiler Efficiency Basis=
+	GET DIRECT CONSTANTS(
+	   'InputData/indst/ICHP/ICBEB.csv',
+	   ',',
+	   'B2*'
+	)
+	~	Dmnl
+	~	
+	|
+
+ICCCpUAG Industrial CHP Capital Cost per Unit Annual Generation:INTERPOLATE::=
+	GET DIRECT DATA(
+	   'InputData/indst/ICHP/ICCCpUAG.csv',
+	   ',',
+	   '1',
+	   'B2'
+	)
+	~	$/(MW*hour)
+	~	
+	|
+
+ICEL Industrial CHP Equipment Lifetime=
+	GET DIRECT CONSTANTS(
+	   'InputData/indst/ICHP/ICEL.csv',
+	   ',',
+	   'B2*'
+	)
+	~	Year
+	~	
+	|
+
+ICEP Industrial CHP Eligible Processes[Industry Category,Industrial Process]=
+	GET DIRECT CONSTANTS(
+	   'InputData/indst/ICHP/ICEP.csv',
+	   ',',
+	   'B2'
+	)
+	~	Dmnl
+	~	
+	|
+
+ICEpUCHF Industrial CHP Electricity per Unit Converted Heat Fuel:INTERPOLATE::=
+	GET DIRECT DATA(
+	   'InputData/indst/ICHP/ICEpUCHF.csv',
+	   ',',
+	   '1',
+	   'B2'
+	)
+	~	MW*hour/BTU
+	~	
+	|
+
+ICIHR Industrial CHP Incremental Heat Rate:INTERPOLATE::=
+	GET DIRECT DATA(
+	   'InputData/indst/ICHP/ICIHR.csv',
+	   ',',
+	   '1',
+	   'B2'
+	)
+	~	BTU/(MW*hour)
+	~	
+	|
+
 ICoLUPpUA Implementation Cost of Land Use Policies per Unit Area[Land Use Policy]=
 	GET DIRECT CONSTANTS(
 	   'InputData/land/ICoLUPpUA/ICoLUPpUA.csv',
@@ -49243,6 +49466,17 @@ ICoLUPpUA Implementation Cost of Land Use Policies per Unit Area[Land Use Policy
 	)
 	~	$/ acre
 	~		|
+
+ICOMC Industrial CHP OM Cost per Unit Generation:INTERPOLATE::=
+	GET DIRECT DATA(
+	   'InputData/indst/ICHP/ICOMC.csv',
+	   ',',
+	   '1',
+	   'B2'
+	)
+	~	$/(MW*hour)
+	~	
+	|
 
 ICpUEfEBE Incremental Cost per Unit Energy for Electrified Building Equipment[Building Type\
 		 ,Building Component,Building Fuel] :EXCEPT: [Non Data Center Buildings,heating,Building Fuel\
@@ -49323,6 +49557,26 @@ ICpUEfEBE Incremental Cost per Unit Energy for Electrified Building Equipment[co
 	)
 	~	$/BTU
 	~		|
+
+ICSCS Industrial CHP Standby Charge Share=
+	GET DIRECT CONSTANTS(
+	   'InputData/indst/ICHP/ICSCS.csv',
+	   ',',
+	   'B2*'
+	)
+	~	Dmnl
+	~	
+	|
+
+ICTPS Industrial CHP Technical Potential Share[Industry Category]=
+	GET DIRECT CONSTANTS(
+	   'InputData/indst/ICHP/ICTPS.csv',
+	   ',',
+	   'B2*'
+	)
+	~	Dmnl
+	~	
+	|
 
 ICtPSFfL Incremental Cost to Produce Substitute Fuel for LCFS[Transportation Fuel]:=
 	GET DIRECT DATA(
@@ -51159,6 +51413,224 @@ Industrial CCS Transportation and Storage Subsidy=
 	~	$/metric ton CO2e
 	~		|
 
+Industrial CHP Capital Subsidy Amount Paid[Industry Category]=
+	New Industrial CHP Conversion Capital Expenditures[Industry Category]
+	* Perc Subsidy for Industrial CHP Capital Cost This Year[Industry Category]
+	~	$
+	~	
+	|
+
+Industrial CHP Conversion Capital Cost after Capital Subsidy[Industry Category]=
+	Industrial CHP Conversion Capital Cost per Unit Converted Heat Fuel
+	* (1 - Perc Subsidy for Industrial CHP Capital Cost This Year[Industry Category])
+	~	$/BTU
+	~	Used only in the adoption decision; cash flows use the gross capital cost.
+	|
+
+Industrial CHP Conversion Capital Cost per Unit Converted Heat Fuel=
+	ICEpUCHF Industrial CHP Electricity per Unit Converted Heat Fuel
+	* ICCCpUAG Industrial CHP Capital Cost per Unit Annual Generation
+	~	$/BTU
+	~	
+	|
+
+Industrial CHP Conversion OM Expenditures[Industry Category]=
+	Industrial CHP Electricity Generation from Converted Heat[Industry Category]
+	* ICOMC Industrial CHP OM Cost per Unit Generation
+	~	$
+	~	
+	|
+
+Industrial CHP Conversion Potential[Industry Category,Industrial Fuel]=
+	(
+	  Industrial CHP Eligible Heat Fuel Use[Industry Category,Industrial Fuel]
+	  - Industrial CHP Fuel Use at BAU CHP Share[Industry Category,Industrial Fuel]
+	)
+	* ICTPS Industrial CHP Technical Potential Share[Industry Category]
+	~	BTU
+	~	
+	|
+
+Industrial CHP Conversion Retired This Year[Industry Category,Measure Cost Level]= DELAY FIXED(
+	New Industrial CHP Conversion This Year[Industry Category,Measure Cost Level],
+	ICEL Industrial CHP Equipment Lifetime,
+	0)
+	~	Dmnl
+	~	
+	|
+
+Industrial CHP Conversion Simple Payback Period[Industry Category,Measure Cost Level]=
+	IF THEN ELSE(
+	  Industrial CHP Conversion Value per Unit Converted Heat Fuel[Industry Category] <= 0,
+	
+	  10,
+	
+	  MIN(10,
+	    MCLM Measure Cost Level Multiplier[Measure Cost Level]
+	    * Industrial CHP Conversion Capital Cost after Capital Subsidy[Industry Category]
+	    / Industrial CHP Conversion Value per Unit Converted Heat Fuel[Industry Category]
+	  )
+	)
+	~	Dmnl
+	~	Capped at the acceptance curve's ten-year endpoint, as for waste heat measures.
+	|
+
+Industrial CHP Conversion Simple Payback Period at BAU Prices[Industry Category,Measure Cost Level]=
+	IF THEN ELSE(
+	  Industrial CHP Conversion Value per Unit Converted Heat Fuel at BAU Prices[Industry Category] <= 0,
+	
+	  10,
+	
+	  MIN(10,
+	    MCLM Measure Cost Level Multiplier[Measure Cost Level]
+	    * Industrial CHP Conversion Capital Cost per Unit Converted Heat Fuel
+	    / Industrial CHP Conversion Value per Unit Converted Heat Fuel at BAU Prices[Industry Category]
+	  )
+	)
+	~	Dmnl
+	~	
+	|
+
+Industrial CHP Conversion Tranche Economically Deployable[Industry Category,Measure Cost Level]=
+	MAX(0,
+	  ( PAC Payback Acceptance Curve[industrial CHP conversion](
+	      Industrial CHP Conversion Simple Payback Period[Industry Category,Measure Cost Level] )
+	    - PAC Payback Acceptance Curve[industrial CHP conversion](
+	        Industrial CHP Conversion Simple Payback Period at BAU Prices[Industry Category,Measure Cost Level] )
+	    - 1e-06 )
+	  / MAX( 1e-06,
+	      PAC Payback Acceptance Curve[industrial CHP conversion](0)
+	      - PAC Payback Acceptance Curve[industrial CHP conversion](
+	          Industrial CHP Conversion Simple Payback Period at BAU Prices[Industry Category,Measure Cost Level] ) )
+	)
+	~	Dmnl
+	~	Measured against acceptance at BAU prices, so it is zero when prices and subsidies are at BAU. The CHP growth already in the BAU data is not counted again.
+	|
+
+Industrial CHP Conversion Value per Unit Converted Heat Fuel[Industry Category]=
+	ICEpUCHF Industrial CHP Electricity per Unit Converted Heat Fuel
+	* (
+	    Industrial Fuel Cost per Unit Energy[Industry Category,electricity if]
+	    / MWh per BTU
+	    * (1 - Industrial CHP Standby Charge Share after Policies)
+	    - ICIHR Industrial CHP Incremental Heat Rate
+	      * Blended Industrial Heat Fuel Cost per Unit Energy[Industry Category]
+	    - ICOMC Industrial CHP OM Cost per Unit Generation
+	    + Subsidy for Industrial CHP Electricity Production This Year[Industry Category]
+	  )
+	~	$/BTU
+	~	Annual value of the avoided grid purchases, net of standby charges, the extra fuel and operating costs, plus any production subsidy, per BTU of yearly boiler fuel converted.
+	|
+
+Industrial CHP Conversion Value per Unit Converted Heat Fuel at BAU Prices[Industry Category]=
+	ICEpUCHF Industrial CHP Electricity per Unit Converted Heat Fuel
+	* (
+	    BAU Industrial Fuel Cost per Unit Energy[Industry Category,electricity if]
+	    / MWh per BTU
+	    * (1 - ICSCS Industrial CHP Standby Charge Share)
+	    - ICIHR Industrial CHP Incremental Heat Rate
+	      * BAU Blended Industrial Heat Fuel Cost per Unit Energy[Industry Category]
+	    - ICOMC Industrial CHP OM Cost per Unit Generation
+	  )
+	~	$/BTU
+	~	
+	|
+
+Industrial CHP Electricity Generation[Industry Category]=
+	SUM(
+	  Industrial CHP Fuel Use at BAU CHP Share[Industry Category,Industrial Fuel!]
+	  * Industrial CHP Electricity Output per Unit Fuel[Industry Category,Industrial Fuel!]
+	)
+	+ Industrial CHP Electricity Generation from Converted Heat[Industry Category]
+	~	MW*hour
+	~	
+	|
+
+Industrial CHP Electricity Generation from Converted Heat[Industry Category]=
+	SUM(Industrial Heat Fuel Converted to CHP[Industry Category,Industrial Fuel!])
+	* ICEpUCHF Industrial CHP Electricity per Unit Converted Heat Fuel
+	~	MW*hour
+	~	
+	|
+
+Industrial CHP Electricity Output per Unit Fuel[Industry Category,Industrial Fuel]=
+	ZIDZ(
+	  SYICEG Start Year Industrial CHP Electricity Generation[Industry Category,Industrial Fuel],
+	  SYICFU Start Year Industrial CHP Fuel Use[Industry Category,Industrial Fuel]
+	)
+	~	MW*hour/BTU
+	~	
+	|
+
+Industrial CHP Electricity Sold to Grid[Industry Category]=
+	BAU Industrial CHP Electricity Generation[Industry Category]
+	* SoICGStG Share of Industrial CHP Generation Sold to Grid[Industry Category]
+	~	MW*hour
+	~	Held at the BAU amount in both cases. A change in CHP output is booked to the plants' own purchases, which gives the same grid total either way.
+	|
+
+Industrial CHP Eligible Heat Fuel Use[Industry Category,Industrial Fuel] :EXCEPT:    [Industry Category,electricity if],[Industry Category,heat if]=
+	SUM(
+	  Industrial Equipment Energy Use by Fuel Type and Process[Industry Category,Industrial Fuel,Industrial Process!]
+	  * ICEP Industrial CHP Eligible Processes[Industry Category,Industrial Process!]
+	) ~~|
+Industrial CHP Eligible Heat Fuel Use[Industry Category,electricity if]=
+	0 ~~|
+Industrial CHP Eligible Heat Fuel Use[Industry Category,heat if]=
+	0
+	~	BTU
+	~	Combustion fuel used in the processes that CHP can serve. Electricity and heat cannot be burned in a CHP system.
+	|
+
+Industrial CHP Fuel Use[Industry Category,Industrial Fuel]=
+	Industrial CHP Fuel Use at BAU CHP Share[Industry Category,Industrial Fuel]
+	+ Industrial Heat Fuel Converted to CHP[Industry Category,Industrial Fuel]
+	+ Additional Fuel Used by Converted CHP Systems[Industry Category,Industrial Fuel]
+	~	BTU
+	~	
+	|
+
+Industrial CHP Fuel Use at BAU CHP Share[Industry Category,Industrial Fuel]=
+	BAU Fraction of Eligible Heat Fuel Used in CHP[Industry Category,Industrial Fuel]
+	* Industrial CHP Eligible Heat Fuel Use[Industry Category,Industrial Fuel]
+	~	BTU
+	~	Existing CHP keeps its BAU share of the eligible heat fuel, so it shrinks when that heat is electrified or made more efficient, and follows the fuel when the heat switches to another combustion fuel.
+	|
+
+Industrial CHP Production Subsidy Amount Paid[Industry Category]=
+	Industrial CHP Electricity Generation from Converted Heat[Industry Category]
+	* Subsidy for Industrial CHP Electricity Production This Year[Industry Category]
+	~	$
+	~	
+	|
+
+Industrial CHP Standby Charge Share after Policies=
+	ICSCS Industrial CHP Standby Charge Share
+	* (1 - Perc Reduction in Industrial CHP Standby Charges This Year)
+	~	Dmnl
+	~	
+	|
+
+Industrial CHP Useful Heat Output[Industry Category]=
+	SUM(
+	  Industrial CHP Fuel Use at BAU CHP Share[Industry Category,Industrial Fuel!]
+	  * Industrial CHP Useful Heat Output per Unit Fuel[Industry Category,Industrial Fuel!]
+	)
+	+ SUM(Industrial Heat Fuel Converted to CHP[Industry Category,Industrial Fuel!])
+	* ICBEB Industrial CHP Boiler Efficiency Basis
+	~	BTU
+	~	
+	|
+
+Industrial CHP Useful Heat Output per Unit Fuel[Industry Category,Industrial Fuel]=
+	ZIDZ(
+	  SYICUHO Start Year Industrial CHP Useful Heat Output[Industry Category,Industrial Fuel],
+	  SYICFU Start Year Industrial CHP Fuel Use[Industry Category,Industrial Fuel]
+	)
+	~	Dmnl
+	~	
+	|
+
 Industrial Clean Heat Production Subsidy Amount Paid[Industry Category] :EXCEPT: [iron and steel 241\
 		]=
 	SUM(
@@ -51764,12 +52236,14 @@ Industrial Fuel Use[Industrial Fuel,Industry Category]=
 Industrial Fuel Use for Energy before CCS and Methane Capture[Industrial Fuel,Industry Category\
 		] :EXCEPT: [natural gas if,Industry Category]=
 	SUM(Industrial Equipment Energy Use by Fuel Type and Process[Industry Category,Industrial Fuel
-	,Industrial Process!]) ~~|
+	,Industrial Process!])
+	+ Change in Industrial Fuel Use due to CHP[Industry Category,Industrial Fuel] ~~|
 Industrial Fuel Use for Energy before CCS and Methane Capture[natural gas if,Industry Category\
 		]=
 	MAX(0,
 	  SUM(Industrial Equipment Energy Use by Fuel Type and Process[Industry Category,natural gas if\
 		,Industrial Process!])
+	  + Change in Industrial Fuel Use due to CHP[Industry Category,natural gas if]
 	  - Chemicals Natural Gas Displaced by Freed Off Gas by Industry[Industry Category])
 	~	BTU
 	~	Natural gas nets off the cracker off-gas that electrified heat frees and \
@@ -51855,6 +52329,13 @@ Industrial Heat Electricity Base for Measures[Industry Category]=
 		]
 	~	BTU
 	~		|
+
+Industrial Heat Fuel Converted to CHP[Industry Category,Industrial Fuel]=
+	Industrial CHP Conversion Potential[Industry Category,Industrial Fuel]
+	* Fraction of Industrial CHP Conversion Potential Deployed[Industry Category]
+	~	BTU
+	~	
+	|
 
 Industrial Heat Fuel Intensity for Measures[Industry Category]=
 	ZIDZ(
@@ -54141,6 +54622,14 @@ Last Year Cumulative Total Land Area Affected by Policy[Land Use Policy]= INTEG 
 	~	acres
 	~		|
 
+Last Year Deployed Fraction of Industrial CHP Conversion Potential[Industry Category,Measure Cost Level]= INTEG (
+	New Industrial CHP Conversion This Year[Industry Category,Measure Cost Level]
+	- Industrial CHP Conversion Retired This Year[Industry Category,Measure Cost Level],
+		0)
+	~	Dmnl
+	~	
+	|
+
 Last Year Deployed Fraction of Process Efficiency Measure Potential[Industry Category\
 		,Process Efficiency Measure,Measure Cost Level]= INTEG (
 	New Process Efficiency Measure Deployment This Year[Industry Category,Process Efficiency Measure\
@@ -54403,6 +54892,16 @@ Last Year GDP Ratio to BAU=
 	DELAY FIXED(ZIDZ(Gross Domestic Product, BGDP BAU Gross Domestic Product), 1, 1)
 	~	Dmnl
 	~		|
+
+Last Year Generation from Sources Supplying District Heat CHP= DELAY FIXED(
+	SUM(
+	  Electricity Generation by Type[Electricity Source!]
+	  * BESSDHC Boolean Electricity Sources Supplying District Heat CHP[Electricity Source!]
+	),
+	1, 0)
+	~	MW*hour
+	~	
+	|
 
 Last Year Global Solar and Wind Capacities Affecting Learning[Electricity Source]= DELAY FIXED\
 		 (
@@ -56938,6 +57437,7 @@ Mean Load Factors for Transportation Sector[Vehicle Type,Electricity Timeslice]=
 Measure Capital Subsidy Amount Paid[Industry Category]=
 	Waste Heat Measure Capital Subsidy Amount Paid[Industry Category]
 	+ Process Efficiency Measure Capital Subsidy Amount Paid[Industry Category]
+	+ Industrial CHP Capital Subsidy Amount Paid[Industry Category]
 	~	$
 	~		|
 
@@ -56953,18 +57453,21 @@ Measure Cost Level:
 Measure OM Expenditures[Industry Category]=
 	Waste Heat Measure OM Expenditures[Industry Category]
 	+ Process Efficiency Measure OM Expenditures[Industry Category]
+	+ Industrial CHP Conversion OM Expenditures[Industry Category]
 	~	$
 	~		|
 
 Measure Performance Subsidy Amount Paid[Industry Category]=
 	Waste Heat Measure Performance Subsidy Amount Paid[Industry Category]
 	+ Process Efficiency Measure Performance Subsidy Amount Paid[Industry Category]
+	+ Industrial CHP Production Subsidy Amount Paid[Industry Category]
 	~	$
 	~		|
 
 Measure Set:
 	waste heat measures,
-	process efficiency measures
+	process efficiency measures,
+	industrial CHP conversion
 	~	
 	~		|
 
@@ -57023,6 +57526,47 @@ Min Elec Output from Distributed Solar=
 	* Min Fraction of Total Elec Demand to be Met by Distributed Solar PV This Year
 	~	MW*hour
 	~		|
+
+Min Fraction of Industrial CHP Conversion Potential Deployed[Industry Category]=
+	0,	{agriculture and forestry 01T03}
+	0,	{coal mining 05}
+	0,	{oil and gas extraction 06}
+	0,	{other mining and quarrying 07T08}
+	0,	{food beverage and tobacco 10T12}
+	0,	{textiles apparel and leather 13T15}
+	0,	{wood products 16}
+	0,	{pulp paper and printing 17T18}
+	0,	{refined petroleum and coke 19}
+	0,	{chemicals 20}
+	0,	{rubber and plastic products 22}
+	0,	{glass and glass products 231}
+	0,	{cement and other nonmetallic minerals 239}
+	0,	{iron and steel 241}
+	0,	{other metals 242}
+	0,	{metal products except machinery and vehicles 25}
+	0,	{computers and electronics 26}
+	0,	{appliances and electrical equipment 27}
+	0,	{other machinery 28}
+	0,	{road vehicles 29}
+	0,	{nonroad vehicles 30}
+	0,	{other manufacturing 31T33}
+	0,	{energy pipelines and gas processing 352T353}
+	0,	{water and waste 36T39}
+	0	{construction 41T43}
+	~	Dmnl [0,1,0.01]
+	~	
+	|
+
+Min Fraction of Industrial CHP Conversion Potential Deployed This Year[Industry Category]=
+	Min Fraction of Industrial CHP Conversion Potential Deployed[Industry Category]
+	* VECTOR ELM MAP(
+	    Selected Policy Implementation Schedule[indst CHP conversion standard X agriculture and forestry 01T03],
+	
+	    (Industry Category-1)
+	  )
+	~	Dmnl
+	~	
+	|
 
 Min Fraction of Process Efficiency Measure Potential Deployed[Industry Category]=
 	0,	{agriculture and forestry 01T03}
@@ -59812,6 +60356,67 @@ New Indst Eqpt Energy Intensity Multiplier due to Efficiency Adjustments[Industr
 	~	Dmnl
 	~		|
 
+New Industrial CHP Conversion Capital Expenditures[Industry Category]=
+	SUM(
+	  New Industrial CHP Conversion This Year[Industry Category,Measure Cost Level!]
+	  * MCLS Measure Cost Level Share[Measure Cost Level!]
+	)
+	* SUM(Industrial CHP Conversion Potential[Industry Category,Industrial Fuel!])
+	* Industrial CHP Conversion Capital Cost per Unit Converted Heat Fuel
+	~	$
+	~	
+	|
+
+New Industrial CHP Conversion This Year[Industry Category,Measure Cost Level]=
+	IF THEN ELSE(
+	  ICTPS Industrial CHP Technical Potential Share[Industry Category] <= 0,
+	
+	  0,
+	
+	  MIN(
+	    MAX(
+	      0,
+	      MIN(
+	        1,
+	        MAX(
+	          Industrial CHP Conversion Tranche Economically Deployable[Industry Category,Measure Cost Level],
+	          Min Fraction of Industrial CHP Conversion Potential Deployed This Year[Industry Category]
+	        )
+	      )
+	      - MAX(
+	          0,
+	          Last Year Deployed Fraction of Industrial CHP Conversion Potential[Industry Category,Measure Cost Level]
+	          - Industrial CHP Conversion Retired This Year[Industry Category,Measure Cost Level]
+	        )
+	    ),
+	
+	    Industrial CHP Conversion Retired This Year[Industry Category,Measure Cost Level]
+	    + MAX(
+	        SoCEMDSiaY Share of Cost Effective Measure Deployment Started in a Year
+	        * MAX(
+	            0,
+	            MIN(
+	              Industrial CHP Conversion Tranche Economically Deployable[Industry Category,Measure Cost Level],
+	              1
+	            )
+	            - Last Year Deployed Fraction of Industrial CHP Conversion Potential[Industry Category,Measure Cost Level]
+	          ),
+	
+	        MAX(
+	          0,
+	          MIN(
+	            Min Fraction of Industrial CHP Conversion Potential Deployed This Year[Industry Category],
+	            1
+	          )
+	          - Last Year Deployed Fraction of Industrial CHP Conversion Potential[Industry Category,Measure Cost Level]
+	        )
+	      )
+	  )
+	)
+	~	Dmnl
+	~	Same deployment rule as the waste heat measures: the cost-effective share is reached gradually, while the minimum-conversion lever is met in full each year.
+	|
+
 New Industrial Equipment Capital Cost[Industry Category] :EXCEPT: [cement and other nonmetallic minerals 239\
 		], [iron and steel 241]=
 	SUM(
@@ -60054,6 +60659,7 @@ New Low Carbon Hydrogen Production Capacity This Year[Hydrogen Production Pathwa
 New Measure Capital Expenditures[Industry Category]=
 	New Waste Heat Measure Capital Expenditures[Industry Category]
 	+ New Process Efficiency Measure Capital Expenditures[Industry Category]
+	+ New Industrial CHP Conversion Capital Expenditures[Industry Category]
 	~	$
 	~		|
 
@@ -64146,6 +64752,52 @@ Output Induced Change in Jobs=
 	~		~	:SUPPLEMENTARY 
 	|
 
+Output Industrial Byproduct Fuel Use by Fuel[Industrial Fuel]=
+	SUM(Byproduct Fuel Used by Industry[Industry Category!,Industrial Fuel])
+	~	BTU
+	~	~	:SUPPLEMENTARY
+	|
+
+Output Industrial CHP Electricity Generation=
+	SUM(Industrial CHP Electricity Generation[Industry Category!])
+	/ MWh per TWh
+	~	TW*hr
+	~	~	:SUPPLEMENTARY
+	|
+
+Output Industrial CHP Electricity Generation by Industry[Industry Category]=
+	Industrial CHP Electricity Generation[Industry Category]
+	/ MWh per TWh
+	~	TW*hr
+	~	~	:SUPPLEMENTARY
+	|
+
+Output Industrial CHP Electricity Generation in BTU=
+	SUM(Industrial CHP Electricity Generation[Industry Category!])
+	/ MWh per BTU
+	~	BTU
+	~	~	:SUPPLEMENTARY 
+	|
+
+Output Industrial CHP Electricity Sold to Grid=
+	SUM(Industrial CHP Electricity Sold to Grid[Industry Category!])
+	/ MWh per TWh
+	~	TW*hr
+	~	~	:SUPPLEMENTARY
+	|
+
+Output Industrial CHP Fuel Use by Fuel[Industrial Fuel]=
+	SUM(Industrial CHP Fuel Use[Industry Category!,Industrial Fuel])
+	~	BTU
+	~	~	:SUPPLEMENTARY
+	|
+
+Output Industrial CHP Useful Heat Output=
+	SUM(Industrial CHP Useful Heat Output[Industry Category!])
+	~	BTU
+	~	~	:SUPPLEMENTARY
+	|
+
 Output Industrial Electricity Demand by Hour and Industry Category[Electricity Timeslice\
 		,Hour,Industry Category]=
 	(Total Industrial Electricity Demand by Hour Before CCS[Electricity Timeslice,Hour,Industry Category\
@@ -66501,6 +67153,19 @@ Perc Points Each Transportation Fuel May be Increased[Vehicle Type,Cargo Type,Ve
 	~	Dmnl
 	~		|
 
+Perc Reduction in Industrial CHP Standby Charges=
+	0
+	~	Dmnl [0,1,0.01]
+	~	Share of the standby charges on industrial CHP removed by tariff reform, for example reservation charges based on a unit's actual outage rate, backup demand billed daily or as used instead of ratchets, or discounts for maintenance scheduled off-peak.
+	|
+
+Perc Reduction in Industrial CHP Standby Charges This Year=
+	Perc Reduction in Industrial CHP Standby Charges
+	* Selected Policy Implementation Schedule[indst CHP standby charge reduction X]
+	~	Dmnl
+	~	
+	|
+
 Perc Reduction in Maximum Scrap Imports=
 	0
 	~	Dmnl [0,1,0.05]
@@ -66628,6 +67293,47 @@ Perc Subsidy for Hydrogen Sector CCS Transport and Storage Costs This Year=
 	* Selected Policy Implementation Schedule[hydgn CCS tport storage subsidy X]
 	~	Dmnl
 	~		|
+
+Perc Subsidy for Industrial CHP Capital Cost[Industry Category]=
+	0,	{agriculture and forestry 01T03}
+	0,	{coal mining 05}
+	0,	{oil and gas extraction 06}
+	0,	{other mining and quarrying 07T08}
+	0,	{food beverage and tobacco 10T12}
+	0,	{textiles apparel and leather 13T15}
+	0,	{wood products 16}
+	0,	{pulp paper and printing 17T18}
+	0,	{refined petroleum and coke 19}
+	0,	{chemicals 20}
+	0,	{rubber and plastic products 22}
+	0,	{glass and glass products 231}
+	0,	{cement and other nonmetallic minerals 239}
+	0,	{iron and steel 241}
+	0,	{other metals 242}
+	0,	{metal products except machinery and vehicles 25}
+	0,	{computers and electronics 26}
+	0,	{appliances and electrical equipment 27}
+	0,	{other machinery 28}
+	0,	{road vehicles 29}
+	0,	{nonroad vehicles 30}
+	0,	{other manufacturing 31T33}
+	0,	{energy pipelines and gas processing 352T353}
+	0,	{water and waste 36T39}
+	0	{construction 41T43}
+	~	Dmnl [0,1,0.01]
+	~	
+	|
+
+Perc Subsidy for Industrial CHP Capital Cost This Year[Industry Category]=
+	Perc Subsidy for Industrial CHP Capital Cost[Industry Category]
+	* VECTOR ELM MAP(
+	    Selected Policy Implementation Schedule[indst CHP capital subsidy X agriculture and forestry 01T03],
+	
+	    (Industry Category-1)
+	  )
+	~	Dmnl
+	~	
+	|
 
 Perc Subsidy for Industry Sector CCS Transport and Storage Costs=
 	0
@@ -74456,6 +75162,16 @@ SoICETAF Share of Industry Capital Expenditures That Are Financed[Industry Categ
 	~	Dmnl
 	~		|
 
+SoICGStG Share of Industrial CHP Generation Sold to Grid[Industry Category]=
+	GET DIRECT CONSTANTS(
+	   'InputData/indst/ICHP/SoICGStG.csv',
+	   ',',
+	   'B2*'
+	)
+	~	Dmnl
+	~	
+	|
+
 SoNGPaPSPbIC Share of Natural Gas Priced at Power Sector Price by Industry Category[Industry Category\
 		]=
 	GET DIRECT CONSTANTS(
@@ -74851,6 +75567,12 @@ Start Year BAU Fuel Type Shares in Electricity Equivalent[Industry Category,Indu
 	))
 	~	Dmnl
 	~		|
+
+Start Year BAU Industrial CHP Eligible Heat Fuel Use[Industry Category,Industrial Fuel]= INITIAL(
+	BAU Industrial CHP Eligible Heat Fuel Use[Industry Category,Industrial Fuel])
+	~	BTU
+	~	
+	|
 
 Start Year Bid Capacity Factors[Electricity Source,Electricity Timeslice,Hour]=
 	IF THEN ELSE(
@@ -76943,6 +77665,54 @@ Subsidy for Hydrogen Production by Pathway[Hydrogen Production Pathway]=
 	~	$/BTU
 	~		|
 
+Subsidy for Industrial CHP Electricity Production[Industry Category]=
+	0,	{agriculture and forestry 01T03}
+	0,	{coal mining 05}
+	0,	{oil and gas extraction 06}
+	0,	{other mining and quarrying 07T08}
+	0,	{food beverage and tobacco 10T12}
+	0,	{textiles apparel and leather 13T15}
+	0,	{wood products 16}
+	0,	{pulp paper and printing 17T18}
+	0,	{refined petroleum and coke 19}
+	0,	{chemicals 20}
+	0,	{rubber and plastic products 22}
+	0,	{glass and glass products 231}
+	0,	{cement and other nonmetallic minerals 239}
+	0,	{iron and steel 241}
+	0,	{other metals 242}
+	0,	{metal products except machinery and vehicles 25}
+	0,	{computers and electronics 26}
+	0,	{appliances and electrical equipment 27}
+	0,	{other machinery 28}
+	0,	{road vehicles 29}
+	0,	{nonroad vehicles 30}
+	0,	{other manufacturing 31T33}
+	0,	{energy pipelines and gas processing 352T353}
+	0,	{water and waste 36T39}
+	0	{construction 41T43}
+	~	output currency unit/(MW*hour) [0,60]
+	~	Paid for each MWh generated by boilers converted to CHP under policy. CHP in the BAU is not paid.
+	|
+
+Subsidy for Industrial CHP Electricity Production in Dollars[Industry Category]=
+	Subsidy for Industrial CHP Electricity Production[Industry Category]
+	* OCCF Dollars per Small Output Currency Unit
+	~	$/(MW*hour)
+	~	
+	|
+
+Subsidy for Industrial CHP Electricity Production This Year[Industry Category]=
+	Subsidy for Industrial CHP Electricity Production in Dollars[Industry Category]
+	* VECTOR ELM MAP(
+	    Selected Policy Implementation Schedule[indst CHP production subsidy X agriculture and forestry 01T03],
+	
+	    (Industry Category-1)
+	  )
+	~	$/(MW*hour)
+	~	
+	|
+
 Subsidy for Thermal Battery Heat Production[industrial heating process]=
 	0,	{heat below 100 C}
 	0,	{heat 100 to 200 C}
@@ -77647,6 +78417,36 @@ SYGBSC Start Year Global Battery Storage Capacity=
 	)
 	~	MW*hr
 	~		|
+
+SYICEG Start Year Industrial CHP Electricity Generation[Industry Category,Industrial Fuel]=
+	GET DIRECT CONSTANTS(
+	   'InputData/indst/ICHP/SYICEG.csv',
+	   ',',
+	   'B2'
+	)
+	~	MW*hour
+	~	
+	|
+
+SYICFU Start Year Industrial CHP Fuel Use[Industry Category,Industrial Fuel]=
+	GET DIRECT CONSTANTS(
+	   'InputData/indst/ICHP/SYICFU.csv',
+	   ',',
+	   'B2'
+	)
+	~	BTU
+	~	
+	|
+
+SYICUHO Start Year Industrial CHP Useful Heat Output[Industry Category,Industrial Fuel]=
+	GET DIRECT CONSTANTS(
+	   'InputData/indst/ICHP/SYICUHO.csv',
+	   ',',
+	   'B2'
+	)
+	~	BTU
+	~	
+	|
 
 SYIEUEFbIPaF Start Year Industrial Equipment Unit Energy Factor by Industrial Process and Fuel\
 		[Industrial Fuel,Industrial Process]=
@@ -80651,6 +81451,10 @@ Total Electricity Demand by Hour before Distributed Generation and Thermal Batte
 	    * Adjusted Load Factors for Data Centers[Building Component!,Electricity Timeslice\
 		,Hour]
 	  )
+	
+	+ SUM(Change in Industrial Grid Electricity Use due to CHP[Industry Category!])
+	  * MWh per BTU
+	  * Flat Hourly Load Factor
 	)
 	
 	* (Total Electricity Demand after Tnd Losses and Own Use
@@ -80663,6 +81467,8 @@ Total Electricity Demand by Hour before Net Imports[Electricity Timeslice,Hour]=
 		[Electricity Timeslice,Hour]
 	-SUM(Hourly Output from Distributed Electricity Capacity[Electricity Source!,Electricity Timeslice\
 		,Hour])
+	- SUM(Industrial CHP Electricity Sold to Grid[Industry Category!])
+	  * Flat Hourly Load Factor
 	+ Thermal Battery Grid Charging Electricity Demand by Hour[Electricity Timeslice,Hour\
 		]
 	~	MW*hr
@@ -84935,6 +85741,10 @@ Chemicals Purchase Commitment and Intensity Standard
 10,307,Recycled Content Share of Chemicals Fossil Feedstock,875,921,75,30,8,131,0,0,-1,0,0,0,0,0,0,0,0,0
 10,308,Perc Reduction in Maximum Scrap Imports,3690,-1028,75,30,8,131,0,0,-1,0,0,0,0,0,0,0,0,0
 10,309,Boolean Use Non BAU Free Allocation Share,-676,-563,75,30,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,310,Min Fraction of Industrial CHP Conversion Potential Deployed,705,600,75,32,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,311,Perc Subsidy for Industrial CHP Capital Cost,435,460,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,312,Subsidy for Industrial CHP Electricity Production,705,670,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,313,Perc Reduction in Industrial CHP Standby Charges,1154,610,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Control Settings
@@ -85982,6 +86792,26 @@ Scheduling the Chemicals Commitment and Intensity Standard
 10,896,Boolean Use Non BAU Free Allocation Share,712,934,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,897,896,895,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 1,898,48,895,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,899,Min Fraction of Industrial CHP Conversion Potential Deployed,1512,4102,75,32,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,900,Min Fraction of Industrial CHP Conversion Potential Deployed This Year,1851,4102,75,32,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,901,Perc Subsidy for Industrial CHP Capital Cost,1512,4177,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,902,Perc Subsidy for Industrial CHP Capital Cost This Year,1851,4177,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+1,903,899,900,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,904,79,900,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,905,901,902,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,906,79,902,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,907,Subsidy for Industrial CHP Electricity Production,-918,602,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,908,Subsidy for Industrial CHP Electricity Production in Dollars,-685,602,75,32,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+1,909,907,908,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,910,211,908,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,911,Subsidy for Industrial CHP Electricity Production in Dollars,1512,4252,75,32,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,912,Subsidy for Industrial CHP Electricity Production This Year,1851,4252,75,32,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+1,913,911,912,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,914,79,912,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,915,Perc Reduction in Industrial CHP Standby Charges,1512,4327,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,916,Perc Reduction in Industrial CHP Standby Charges This Year,1851,4327,75,32,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+1,917,915,916,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,918,79,916,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Transportation - Main
@@ -91995,6 +92825,14 @@ Expected Capacity Factors for New Plants During and After Time Limited Subsidies
 1,4010,4009,1846,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,4011,Minimum Normal Dispatch Width,590,-722,62,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,4012,4011,1916,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,4013,Change in Industrial Grid Electricity Use due to CHP,2150,-3552,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,4014,Flat Hourly Load Factor,2150,-3660,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,4015,4013,3672,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,4016,4014,3672,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,4017,Industrial CHP Electricity Sold to Grid,2605,-3903,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,4018,Flat Hourly Load Factor,2410,-3903,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,4019,4017,816,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,4020,4018,816,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Electricity Supply - BAU
@@ -95864,6 +96702,10 @@ Expected Capacity Factors for New Plants During and After Time Limited Subsidies
 1,3748,3747,1663,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3749,Minimum Normal Dispatch Width,240,-772,62,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3750,3749,1701,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,3751,Industrial CHP Electricity Sold to Grid,2020,-3687,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,3752,Flat Hourly Load Factor,1760,-3795,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,3753,3751,497,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,3754,3752,497,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Electricity Supply - Cash Flow
@@ -100916,6 +101758,8 @@ Deducting Free Permits from the Border Charge
 1,1968,1911,1902,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,1969,1912,1902,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,1970,1913,1569,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,1971,Change in Industrial Fuel Use due to CHP,14060,2251,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1972,1971,42,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Industry - Cement
@@ -106136,6 +106980,264 @@ BAU twins: recycled feedstock at BAU prices
 10,780,Change in Chemicals Recycled Feedstock Purchase Spending,4805,1905,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
+*Industry - CHP
+$192-192-192,0,Times New Roman|12||0-0-0|0-0-0|0-0-255|-1--1--1|-1--1--1|96,96,50,0
+12,1,0,2335,70,2335,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
+Existing Industrial CHP
+12,2,0,2335,1116,2335,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
+Converting Boilers to CHP
+12,3,0,2335,2679,2335,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
+CHP Totals, Grid Purchases and Costs
+12,4,0,495,220,495,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Finding the Fuel Burned in CHP
+10,5,BAU Industrial CHP Eligible Heat Fuel Use,105,469,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,6,Start Year BAU Industrial CHP Eligible Heat Fuel Use,365,469,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,7,BAU Fraction of Eligible Heat Fuel Used in CHP,625,469,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,8,BAU Industrial CHP Fuel Use,885,469,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,9,Industrial CHP Eligible Heat Fuel Use,625,584,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,10,Industrial CHP Fuel Use at BAU CHP Share,885,584,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,11,SYICFU Start Year Industrial CHP Fuel Use,625,354,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,12,ICEP Industrial CHP Eligible Processes,365,354,75,20,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,13,BAU Industrial Equipment Energy Use by Fuel Type and Process,105,354,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,14,ICEP Industrial CHP Eligible Processes,105,584,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,15,Industrial Equipment Energy Use by Fuel Type and Process,625,699,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,16,BAU Industrial CHP Eligible Heat Fuel Use,885,354,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,17,5,6,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,18,11,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,19,6,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,20,12,9,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,21,7,8,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,22,7,10,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,23,9,10,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,24,13,5,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,25,14,5,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,26,15,9,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,27,16,8,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,28,0,1575,220,365,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Electricity and Heat per Unit of CHP Fuel
+10,29,Industrial CHP Electricity Output per Unit Fuel,1575,469,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,30,Industrial CHP Useful Heat Output per Unit Fuel,1575,584,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,31,BAU Industrial CHP Electricity Generation,1835,469,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,32,SYICUHO Start Year Industrial CHP Useful Heat Output,1575,699,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,33,SYICEG Start Year Industrial CHP Electricity Generation,1575,354,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,34,SYICFU Start Year Industrial CHP Fuel Use,1315,469,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,35,BAU Industrial CHP Fuel Use,1835,354,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,36,33,29,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,37,32,30,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,38,29,31,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,39,34,29,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,40,34,30,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,41,35,31,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,42,0,885,1266,885,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Valuing a CHP Conversion
+10,43,Industrial CHP Conversion Value per Unit Converted Heat Fuel,885,1795,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,44,Industrial CHP Conversion Value per Unit Converted Heat Fuel at BAU Prices,885,2025,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,45,ICOMC Industrial CHP OM Cost per Unit Generation,625,1910,75,27,8,3,0,4,0,0,0,0,-1--1--1,192-128-192,|||0-0-0,0,0,0,0,0,0
+10,46,ICIHR Industrial CHP Incremental Heat Rate,885,1910,75,27,8,3,0,4,0,0,0,0,-1--1--1,192-128-192,|||0-0-0,0,0,0,0,0,0
+10,47,ICEpUCHF Industrial CHP Electricity per Unit Converted Heat Fuel,1145,1910,75,34,8,3,0,4,0,0,0,0,-1--1--1,192-128-192,|||0-0-0,0,0,0,0,0,0
+10,48,ICSCS Industrial CHP Standby Charge Share,105,1910,75,20,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,49,ICCCpUAG Industrial CHP Capital Cost per Unit Annual Generation,885,1565,75,34,8,3,0,4,0,0,0,0,-1--1--1,192-128-192,|||0-0-0,0,0,0,0,0,0
+10,50,Industrial CHP Conversion Capital Cost per Unit Converted Heat Fuel,1145,1565,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,51,Industrial CHP Conversion Capital Cost after Capital Subsidy,1405,1680,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,52,Industrial CHP Conversion Simple Payback Period,1405,1795,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,53,Industrial CHP Conversion Simple Payback Period at BAU Prices,1405,2025,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,54,Industrial CHP Conversion Tranche Economically Deployable,1665,1910,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,55,Industrial CHP Standby Charge Share after Policies,365,1910,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,56,Subsidy for Industrial CHP Electricity Production This Year,625,1565,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,57,ICEpUCHF Industrial CHP Electricity per Unit Converted Heat Fuel,1015,1680,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,58,Industrial Fuel Cost per Unit Energy,625,1795,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,59,MWh per BTU,625,1680,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,60,Blended Industrial Heat Fuel Cost per Unit Energy,625,1393,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,61,ICEpUCHF Industrial CHP Electricity per Unit Converted Heat Fuel,885,2140,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,62,BAU Industrial Fuel Cost per Unit Energy,625,2025,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,63,MWh per BTU,625,2140,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,64,ICSCS Industrial CHP Standby Charge Share,1145,2140,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,65,BAU Blended Industrial Heat Fuel Cost per Unit Energy,625,2255,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,66,Perc Reduction in Industrial CHP Standby Charges This Year,365,1795,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,67,Perc Subsidy for Industrial CHP Capital Cost This Year,1405,1565,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,68,MCLM Measure Cost Level Multiplier,1665,1680,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,69,MCLM Measure Cost Level Multiplier,1405,2140,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,70,48,55,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,71,55,43,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,72,46,43,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,73,45,43,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,74,46,44,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,75,45,44,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,76,47,50,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,77,49,50,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,78,50,51,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,79,43,52,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,80,51,52,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,81,44,53,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,82,50,53,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,83,52,54,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,84,53,54,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,85,56,43,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,86,57,43,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,87,58,43,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,88,59,43,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,89,60,43,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,90,61,44,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,91,62,44,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,92,63,44,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,93,64,44,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,94,65,44,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,95,66,55,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,96,67,51,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,97,68,52,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,98,69,53,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,99,0,2725,1266,735,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Deploying CHP Conversions
+10,100,Deployed Fraction of Industrial CHP Conversion Potential,3096,1662,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,101,Fraction of Industrial CHP Conversion Potential Deployed,3356,1547,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,102,ICTPS Industrial CHP Technical Potential Share,2316,1432,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,103,ICEL Industrial CHP Equipment Lifetime,2836,1432,75,20,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,104,Last Year Deployed Fraction of Industrial CHP Conversion Potential,2576,1547,75,34,3,3,0,0,0,0,0,0,0,0,0,0,0,0
+12,105,48,2245,1547,10,8,0,3,0,0,-1,0,0,0,0,0,0,0,0,0
+1,106,108,104,4,0,0,22,0,0,0,-1--1--1,,1|(2428,1547)|
+1,107,108,105,100,0,0,22,0,0,0,-1--1--1,,1|(2300,1547)|
+11,108,0,2355,1547,6,8,34,3,0,0,1,0,0,0,0,0,0,0,0,0
+10,109,New Industrial CHP Conversion This Year,2355,1579,75,20,40,3,0,0,-1,0,0,0,0,0,0,0,0,0
+12,110,48,2907,1547,10,8,0,3,0,0,-1,0,0,0,0,0,0,0,0,0
+1,111,113,110,4,0,0,22,0,0,0,-1--1--1,,1|(2852,1547)|
+1,112,113,104,100,0,0,22,0,0,0,-1--1--1,,1|(2724,1547)|
+11,113,0,2797,1547,6,8,34,3,0,0,1,0,0,0,0,0,0,0,0,0
+10,114,Industrial CHP Conversion Retired This Year,2797,1586,75,27,40,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,115,Industrial CHP Conversion Tranche Economically Deployable,2095,1579,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,116,Min Fraction of Industrial CHP Conversion Potential Deployed This Year,2095,1694,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,117,Last Year Deployed Fraction of Industrial CHP Conversion Potential,2485,1407,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,118,Industrial CHP Conversion Retired This Year,2095,1407,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,119,SoCEMDSiaY Share of Cost Effective Measure Deployment Started in a Year,2615,1694,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,120,New Industrial CHP Conversion This Year,3096,1777,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,121,One Year,2836,1662,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,122,New Industrial CHP Conversion This Year,2667,1414,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,123,MCLS Measure Cost Level Share,3356,1432,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,124,114,100,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,125,100,101,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,126,102,109,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,127,115,109,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,128,116,109,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,129,117,109,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,130,118,109,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,131,119,109,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,132,104,100,1,0,0,0,0,128,0,-1--1--1,,1|(2848,1546)|
+1,133,120,100,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,134,121,100,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,135,122,114,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,136,103,114,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,137,123,101,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,138,0,4176,1266,495,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Fuel and Electricity from Converted Boilers
+10,139,Industrial CHP Conversion Potential,4046,1515,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,140,Industrial Heat Fuel Converted to CHP,4306,1515,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,141,Industrial CHP Electricity Generation from Converted Heat,4566,1630,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,142,Additional Fuel Used by Converted CHP Systems,4566,1515,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,143,Industrial CHP Eligible Heat Fuel Use,4046,1400,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,144,Industrial CHP Fuel Use at BAU CHP Share,4046,1630,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,145,ICTPS Industrial CHP Technical Potential Share,3786,1515,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,146,ICEpUCHF Industrial CHP Electricity per Unit Converted Heat Fuel,4566,1400,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,147,ICIHR Industrial CHP Incremental Heat Rate,4306,1400,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,148,Fraction of Industrial CHP Conversion Potential Deployed,4306,1630,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,149,ICEpUCHF Industrial CHP Electricity per Unit Converted Heat Fuel,4566,1745,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+1,150,139,140,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,151,140,142,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,152,140,141,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,153,143,139,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,154,144,139,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,155,145,139,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,156,146,142,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,157,147,142,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,158,148,140,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,159,149,141,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,160,0,365,2829,365,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Totaling CHP Fuel, Electricity and Heat
+10,161,Industrial CHP Fuel Use,365,3186,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,162,Industrial CHP Electricity Generation,365,3301,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-192-128,|||0-0-0,0,0,0,0,0,0
+10,163,Industrial CHP Useful Heat Output,365,3071,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,164,ICBEB Industrial CHP Boiler Efficiency Basis,365,2956,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,165,Industrial CHP Fuel Use at BAU CHP Share,105,3071,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,166,Industrial CHP Useful Heat Output per Unit Fuel,105,2956,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,167,Industrial Heat Fuel Converted to CHP,365,3129,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,168,Additional Fuel Used by Converted CHP Systems,105,3186,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,169,Industrial CHP Fuel Use at BAU CHP Share,365,3416,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,170,Industrial CHP Electricity Output per Unit Fuel,105,3301,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,171,Industrial CHP Electricity Generation from Converted Heat,625,3186,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,172,164,163,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,173,165,163,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,174,166,163,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,175,167,163,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,176,165,161,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,177,167,161,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,178,168,161,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,179,169,162,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,180,170,162,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,181,171,162,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,182,0,1315,2829,365,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Changing Grid Purchases and Sales
+10,183,Change in Industrial Grid Electricity Use due to CHP,1315,3071,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,184,Change in Industrial Fuel Use due to CHP,1575,3071,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,185,Industrial CHP Electricity Sold to Grid,1315,3221,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,186,SoICGStG Share of Industrial CHP Generation Sold to Grid,1055,3221,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,187,Flat Hourly Load Factor,1575,3221,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,188,BAU Industrial CHP Electricity Generation,1315,2956,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,189,Industrial CHP Electricity Generation,1055,3071,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,190,MWh per BTU,1055,2956,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,191,BAU Industrial CHP Electricity Generation,1315,3336,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,192,Additional Fuel Used by Converted CHP Systems,1575,2956,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,193,SHELF Days per Electricity Timeslice,1575,3336,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,194,186,185,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,195,183,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,196,188,183,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,197,189,183,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,198,190,183,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,199,191,185,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,200,192,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,201,193,187,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,202,0,2395,2829,495,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Paying for CHP Conversions
+10,203,New Industrial CHP Conversion Capital Expenditures,2265,3085,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,204,Industrial CHP Capital Subsidy Amount Paid,2525,3085,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,205,Industrial CHP Conversion OM Expenditures,2265,3200,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,206,Industrial CHP Production Subsidy Amount Paid,2525,3200,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,207,New Industrial CHP Conversion This Year,2265,2970,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,208,MCLS Measure Cost Level Share,2005,3085,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,209,Industrial CHP Conversion Potential,2005,2970,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,210,Industrial CHP Conversion Capital Cost per Unit Converted Heat Fuel,2525,2970,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,211,Industrial CHP Electricity Generation from Converted Heat,2265,3315,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,212,ICOMC Industrial CHP OM Cost per Unit Generation,2005,3200,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,213,Subsidy for Industrial CHP Electricity Production This Year,2525,3315,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,214,Perc Subsidy for Industrial CHP Capital Cost This Year,2785,2970,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+1,215,203,204,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,216,207,203,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,217,208,203,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,218,209,203,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,219,210,203,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,220,211,205,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,221,212,205,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,222,211,206,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,223,213,206,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,224,214,204,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,225,0,3475,2829,365,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Standby Charges
+10,226,Change in Industrial CHP Standby Charges,3475,3071,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,227,Change in Industrial CHP Standby Charges by Fuel,3735,3071,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,228,Industrial Fuel Cost per Unit Energy,3475,3014,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,229,MWh per BTU,3475,3129,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,230,Industrial CHP Standby Charge Share after Policies,3215,3071,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,231,Industrial CHP Electricity Generation,3215,2956,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,232,ICSCS Industrial CHP Standby Charge Share,3735,2956,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,233,BAU Industrial CHP Electricity Generation,3215,3186,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,234,226,227,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,235,228,226,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,236,229,226,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,237,230,226,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,238,231,226,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,239,232,226,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,240,233,226,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,241,PAC Payback Acceptance Curve,1665,2035,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,242,241,54,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+\\\---/// Sketch information - do not modify anything except names
+V300  Do not put anything below this section - it will be ignored
 *Industry - BAU
 $192-192-192,0,Times New Roman|12||0-0-0|0-0-0|0-0-255|-1--1--1|-1--1--1|96,96,30,0
 10,1,BAU Electricity Demand by Industry,3579,2651,75,30,8,3,0,0,0,0,0,0,0,0,0,-1,-1,0
@@ -108310,6 +109412,8 @@ Reducing the Electricity Price for Chosen Industries
 1,1348,1346,833,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,1349,BAU Change in Industrial Feedstock Use due to Chemicals Levers,7660,4020,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,1350,1349,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1351,Change in Industrial CHP Standby Charges by Fuel,7915,4260,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1352,1351,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *District Heating
@@ -108470,6 +109574,19 @@ Allocating Changes in Revenue
 1,146,145,38,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
 12,147,0,7825,2474,383,239,3,188,0,0,1,0,0,0,0,0,0,0,0,0
 Output_District_Heat_Production_By_Technology
+10,148,Fleet Availability Factor for District Heat CHP,5502,1275,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,149,Last Year Generation from Sources Supplying District Heat CHP,5250,1215,75,32,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,150,BAU Last Year Generation from Sources Supplying District Heat CHP,5250,1335,75,32,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,151,BESSDHC Boolean Electricity Sources Supplying District Heat CHP,5000,1275,75,32,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,152,Electricity Generation by Type,5000,1195,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,153,BAU Electricity Generation by Type,5000,1355,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,154,152,149,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,155,151,149,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,156,153,150,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,157,151,150,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,158,149,148,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,159,150,148,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,160,148,3,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Hydrogen Supply
@@ -117828,6 +118945,31 @@ Fuel Use by End Use
 1,2313,2312,2196,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,2314,Surviving Capacity Used for Other Hydrogen Production,26974,628,83,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,2315,2314,2196,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,2316,Output Industrial CHP Electricity Generation,17434,11480,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2317,Output Industrial CHP Electricity Generation by Industry,17434,11580,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2318,Output Industrial CHP Electricity Generation in BTU,17434,11680,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2319,Output Industrial CHP Electricity Sold to Grid,17434,11780,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2320,Output Industrial CHP Fuel Use by Fuel,17434,11880,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2321,Output Industrial CHP Useful Heat Output,17434,11980,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2322,Output Industrial Byproduct Fuel Use by Fuel,17434,12080,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2323,Industrial CHP Electricity Generation,17174,11580,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2324,MWh per TWh,17174,11480,75,11,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2325,MWh per BTU,17174,11680,75,11,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2326,Industrial CHP Electricity Sold to Grid,17174,11780,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2327,Industrial CHP Fuel Use,17174,11880,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2328,Industrial CHP Useful Heat Output,17174,11980,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2329,Byproduct Fuel Used by Industry,17174,12080,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,2330,2323,2316,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2331,2324,2316,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2332,2323,2317,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2333,2324,2317,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2334,2323,2318,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2335,2325,2318,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2336,2326,2319,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2337,2324,2319,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2338,2327,2320,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2339,2328,2321,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2340,2329,2322,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Debugging Assistance
