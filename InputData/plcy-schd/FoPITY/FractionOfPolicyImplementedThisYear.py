@@ -2431,6 +2431,18 @@ PolicyElements = (
     ("Schedule 1",(2025,0),(2026,0),(2050,1)),
     ("Schedule 2",(2025,0),(2026,0),(2029,0),(2035,1),(2050,1)),
   ),
+  (("indst cement blended share"),
+    ("Schedule 1",(2025,0),(2026,0),(2050,1)),
+    ("Schedule 2",(2025,0),(2026,0),(2029,0),(2035,1),(2050,1)),
+  ),
+  (("indst cement portland additives"),
+    ("Schedule 1",(2025,0),(2026,0),(2050,1)),
+    ("Schedule 2",(2025,0),(2026,0),(2029,0),(2035,1),(2050,1)),
+  ),
+  (("indst cement raw meal"),
+    ("Schedule 1",(2025,0),(2026,0),(2050,1)),
+    ("Schedule 2",(2025,0),(2026,0),(2029,0),(2035,1),(2050,1)),
+  ),
   (("non BAU indst process emissions","cement industry measures"),
     ("Schedule 1",(2025,0),(2026,0),(2050,1)),
   ),
@@ -13440,3 +13452,7 @@ if CheckForScheduleErrors() == 0:
 
 # NOTE (2026-12-07): appended 'indst steel converter scrap' (one element, for 'Additional Steel Converter Scrap Share'). Schedules copy 'indst steel scrap supply': Schedule 1 linear 2026-2050, Schedule 2 2029-2035, others
 # fall back to Schedule 1.
+# NOTE (2026-12-07): inserted 'indst cement blended share', 'indst cement portland additives' and 'indst cement
+# raw meal' right after 'indst cement intensity standard', for the levers 'Minimum Blended Cement Share', 'Additional
+# Non Clinker Content of Portland Cement' and 'Fraction of Limestone in Raw Meal Replaced by Non Carbonate Materials'.
+# Schedules copy the other cement levers: Schedule 1 linear 2026-2050, Schedule 2 2029-2035, others fall back to Schedule 1.
