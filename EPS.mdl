@@ -1121,6 +1121,7 @@ Amount Spent on Industry Fuels[Industry Category,Industrial Fuel]=
 	      - Biomass Supply Curve Price Increase * Industrial Feedstock Outside the National Biomass Market\
 		[Industry Category,Industrial Fuel]
 	    )
+	- Revenue from Surplus Byproduct Gas Sold[Industry Category,Industrial Fuel]
 	~	$
 	~	Feedstock outside the national biomass market (corn for ethanol) does not \
 		pay the biomass supply-curve price increase. Feedstock the chemicals \
@@ -1130,7 +1131,8 @@ Amount Spent on Industry Fuels[Industry Category,Industrial Fuel]=
 		keeps the delivered price, so BAU cash flows and the unit cost of \
 		feedstock are unchanged. Changes in industrial CHP standby charges are \
 		added to electricity spending here and not in the BAU twin, because the \
-		BAU charges are already inside the electricity price data.
+		BAU charges are already inside the electricity price data. Surplus \
+		by-product gas the industry sells is booked as negative spending.
 	|
 
 Amount Spent on New Building Components[Building Type,Building Component]=
@@ -2949,6 +2951,7 @@ BAU Amount Spent on Industry Fuels[Industry Category,Industrial Fuel]=
 	      - BAU Industrial Fuel Carbon Tax Amount per Unit Energy[Industry Category,Industrial Fuel\
 		]
 	    )
+	- BAU Revenue from Surplus Byproduct Gas Sold[Industry Category,Industrial Fuel]
 	~	$
 	~		|
 
@@ -4333,6 +4336,12 @@ BAU Byproduct Fuel Available to Industry[Industry Category,Industrial Fuel]=
 	~	BTU
 	~		|
 
+BAU Byproduct Fuel Sold[Industry Category,Industrial Fuel]=
+	BAU Unused Byproduct Fuel[Industry Category,Industrial Fuel]
+	* Share of Unused Byproduct Fuel Sold[Industry Category,Industrial Fuel]
+	~	BTU
+	~		|
+
 BAU Byproduct Fuel Used by Industry[Industry Category,Industrial Fuel]=
 	MIN(BAU Industrial Fuel Use for Energy Purposes[Industry Category,Industrial Fuel], \
 		BAU Byproduct Fuel Available to Industry[Industry Category,Industrial Fuel])
@@ -4344,6 +4353,7 @@ BAU Byproduct Share of Marginal Fuel Use[Industry Category,Industrial Fuel]=
 	  BAU Last Year Byproduct Unused Fraction[Industry Category,Industrial Fuel]
 	  / Byproduct Availability Transition Width
 	)
+	* (1 - Share of Unused Byproduct Fuel Sold[Industry Category,Industrial Fuel])
 	~	Dmnl
 	~		|
 
@@ -6859,9 +6869,17 @@ BAU Chemicals Stack CO2 Freed from Furnaces by Electrified Heat=
 	~	g pollutant
 	~		|
 
+BAU Chemicals Stack CO2 Leaving with Sold Off Gas=
+	BAU Surplus Off Gas Methane Sold by Industry[chemicals 20]
+	* Industrial Fuel Pollutant Emissions Intensities This Year[chemicals 20,CO2,natural gas if\
+		]
+	~	g pollutant
+	~		|
+
 BAU Chemicals Stack Process CO2 Abated by Electrified Heat=
 	BAU Chemicals Stack CO2 Freed from Furnaces by Electrified Heat
 	* (1 - FoOGDNG Fraction of Freed Off Gas Displacing Purchased Natural Gas)
+	+ BAU Chemicals Stack CO2 Leaving with Sold Off Gas
 	~	g pollutant
 	~		|
 
@@ -10254,8 +10272,8 @@ BAU Five Year Forward Weighted Average Electricity Fuel Cost per Unit Electricit
 	~		|
 
 BAU Flared Byproduct Fuel[Industry Category,Industrial Fuel]=
-	MAX(0, BAU Byproduct Fuel Available to Industry[Industry Category,Industrial Fuel] -\
-		 BAU Industrial Fuel Use for Energy Purposes[Industry Category,Industrial Fuel])
+	(BAU Unused Byproduct Fuel[Industry Category,Industrial Fuel]
+	  - BAU Byproduct Fuel Sold[Industry Category,Industrial Fuel])
 	* BBDiC Boolean Byproduct Disposal is Combustion[Industrial Fuel]
 	~	BTU
 	~		|
@@ -12475,8 +12493,7 @@ BAU Industrial Fuel Use for Energy before CCS and Methane Capture[Industrial Fue
 BAU Industrial Fuel Use for Energy before CCS and Methane Capture[natural gas if,Industry Category\
 		]=
 	MAX(0,
-	  SUM(BAU Industrial Equipment Energy Use by Fuel Type and Process[Industry Category\
-		,natural gas if,Industrial Process!])
+	  BAU Industrial Natural Gas Use before Free Gas[Industry Category]
 	  - BAU Chemicals Natural Gas Displaced by Freed Off Gas by Industry[Industry Category\
 		])
 	~	BTU
@@ -12535,6 +12552,12 @@ BAU Industrial Heating Process Fuel Use for Measures[Industry Category,Industria
 BAU Industrial Hydrogen Heating Use by Process[industrial heating process]=
 	SUM(BAU Industrial Equipment Energy Use by Fuel Type and Process[Industry Category!,\
 		hydrogen if,industrial heating process])
+	~	BTU
+	~		|
+
+BAU Industrial Natural Gas Use before Free Gas[Industry Category]=
+	SUM(BAU Industrial Equipment Energy Use by Fuel Type and Process[Industry Category\
+		,natural gas if,Industrial Process!])
 	~	BTU
 	~		|
 
@@ -18373,6 +18396,18 @@ BAU Revenue from CES Credits per Unit Electricity Output by Plant Type[Electrici
 	~	$/(MW*hr)
 	~		|
 
+BAU Revenue from Surplus Byproduct Gas Sold[Industry Category,Industrial Fuel] :EXCEPT:\
+		 [Industry Category,natural gas if]=
+	0 ~~|
+BAU Revenue from Surplus Byproduct Gas Sold[Industry Category,natural gas if]=
+	(BAU Surplus Off Gas Methane Sold by Industry[Industry Category]
+	  + BAU Byproduct Fuel Sold[Industry Category,natural gas if])
+	* (BAU Industrial Fuel Cost per Unit Energy[Industry Category,natural gas if]
+	  - BAU Industrial Fuel Total Tax or Subsidy Amount per Unit Energy[Industry Category\
+		,natural gas if])
+	~	$
+	~		|
+
 BAU RPS and CES Revenue at Marginal Capacity Factor[Electricity Source]=
 	SUM(BAU RPS Revenue at Marginal Capacity Factor by Optimization Pass[last pass!,Electricity Source\
 		])
@@ -19767,6 +19802,28 @@ BAU Summed CES and RPS Credit Price=
 	BAU Optimized CES Credit Price
 	+ BAU Optimized RPS Credit Price
 	~	$/(MW*hour)
+	~		|
+
+BAU Surplus Byproduct Gas Sold by Industry[Industry Category]=
+	BAU Surplus Off Gas Methane Sold by Industry[Industry Category]
+	+ BAU Byproduct Fuel Sold[Industry Category,natural gas if]
+	~	BTU
+	~	No captured-methane term: captured methane is netted against gas use only \
+		in the policy case.
+	|
+
+BAU Surplus Off Gas by Industry[Industry Category]=
+	MAX(0,
+	  BAU Chemicals Natural Gas Displaced by Freed Off Gas by Industry[Industry Category]
+	  - BAU Industrial Natural Gas Use before Free Gas[Industry Category])
+	~	BTU
+	~		|
+
+BAU Surplus Off Gas Methane Sold by Industry[Industry Category]=
+	SoSBGS Share of Surplus Byproduct Gas Sold[Industry Category]
+	* BAU Surplus Off Gas by Industry[Industry Category]
+	* Off Gas Methane Energy Share
+	~	BTU
 	~		|
 
 BAU Surviving Capacity Available After Green Hydrogen Demand[Hydrogen Production Pathway\
@@ -22110,6 +22167,11 @@ BAU Total Subsidies per Unit Electricity Output Adjusted for Lifetime[Electricit
 	~	$/(MW*hour)
 	~		|
 
+BAU Total Surplus Byproduct Gas Sold=
+	SUM(BAU Surplus Byproduct Gas Sold by Industry[Industry Category!])
+	~	BTU
+	~		|
+
 BAU Total Surviving Capacity Used for Low Carbon Hydrogen Production=
 	MIN(
 	  BAU Low Carbon Hydrogen Demand,
@@ -22641,6 +22703,13 @@ BAU Unserved Clinker Demand This Year=
 	  - SUM(BAU Clinker Production by Pathway[Cement Production Pathway!])
 	)
 	~	metric tons/Year
+	~		|
+
+BAU Unused Byproduct Fuel[Industry Category,Industrial Fuel]=
+	MAX(0,
+	  BAU Byproduct Fuel Available to Industry[Industry Category,Industrial Fuel]
+	  - BAU Industrial Fuel Use for Energy Purposes[Industry Category,Industrial Fuel])
+	~	BTU
 	~		|
 
 BAU Unviable Fleet Retirement Schedule Base[Electricity Source]= INTEG (
@@ -28021,6 +28090,12 @@ Byproduct Fuel Available to Industry[Industry Category,Industrial Fuel]=
 	~	It does not grow when the industry chooses to burn more of that fuel.
 	|
 
+Byproduct Fuel Sold[Industry Category,Industrial Fuel]=
+	Unused Byproduct Fuel[Industry Category,Industrial Fuel]
+	* Share of Unused Byproduct Fuel Sold[Industry Category,Industrial Fuel]
+	~	BTU
+	~		|
+
 Byproduct Fuel Used by Industry[Industry Category,Industrial Fuel]=
 	MIN(Industrial Fuel Use for Energy Purposes[Industrial Fuel,Industry Category], Byproduct Fuel Available to Industry\
 		[Industry Category,Industrial Fuel])
@@ -28032,10 +28107,12 @@ Byproduct Share of Marginal Fuel Use[Industry Category,Industrial Fuel]=
 	  Last Year Byproduct Unused Fraction[Industry Category,Industrial Fuel]
 	  / Byproduct Availability Transition Width
 	)
+	* (1 - Share of Unused Byproduct Fuel Sold[Industry Category,Industrial Fuel])
 	~	Dmnl
 	~	Replaces the fixed byproduct share in the fuel choice cost, so byproduct \
 		fuel is free only while some of it is going unused. Uses last year's \
-		byproduct use.
+		byproduct use. Unused byproduct that is sold is not free: burning it \
+		gives up the sale.
 	|
 
 Byproduct Unused Fraction[Industry Category,Industrial Fuel]=
@@ -34826,6 +34903,19 @@ Change in Supplier Output due to Remanufacturing by ISIC Code[Manufactured Goods
 		cut (Change in Output due to Material Efficiency by ISIC Code).
 	|
 
+Change in Surplus Byproduct Gas Sold Mapped to All Fuels[All Fuels] :EXCEPT: [natural gas\
+		]=
+	0 ~~|
+Change in Surplus Byproduct Gas Sold Mapped to All Fuels[natural gas]=
+	QUANTUM(
+	  Total Surplus Byproduct Gas Sold
+	  - BAU Total Surplus Byproduct Gas Sold,
+
+	  QSfE Quantization Size for Energy
+	)
+	~	BTU
+	~		|
+
 Change in Tax Paid on Fuel Exports[All Fuels]=
 	Change in Fuel Export Revenue[All Fuels]
 	* ETRbF Export Tax Rate by Fuel[All Fuels]
@@ -35043,8 +35133,12 @@ Change in Total Fuel Use[All Fuels]=
 Change in Total Fuel Use Less Secondary and Byproduct Fuels[All Fuels]=
 	Change in Total Fuel Use[All Fuels]
 	- Change in Secondary and Byproduct Fuel Consumption Mapped to All Fuels[All Fuels]
+	- Change in Surplus Byproduct Gas Sold Mapped to All Fuels[All Fuels]
 	~	BTU
-	~		|
+	~	Surplus by-product gas that industry sells supplies part of gas demand, \
+		so it is taken off the demand that production, imports and exports must \
+		meet.
+	|
 
 Change in Total Generation Costs=
 	Generation Costs
@@ -36597,6 +36691,18 @@ Chemicals Stack CO2 Freed from Furnaces by Electrified Heat=
 	~	g pollutant
 	~		|
 
+Chemicals Stack CO2 Leaving with Sold Off Gas=
+	ZIDZ(
+	  Surplus Off Gas Methane Sold by Industry[chemicals 20]
+	  * Industrial Fuel Pollutant Emissions Intensities This Year[chemicals 20,CO2,natural gas if\
+		],
+	  1 + Percent Change in Production due to Policies[chemicals 20]
+	)
+	~	g pollutant
+	~	Divided back to BAU production because the chemicals process CO2 pools \
+		are scaled by production later.
+	|
+
 Chemicals Stack CO2 per Ton of CO2 in Feedstock=
 	ZIDZ(
 	  BAU Chemicals Process CO2 by Pool[other stack],
@@ -36607,8 +36713,11 @@ Chemicals Stack CO2 per Ton of CO2 in Feedstock=
 Chemicals Stack Process CO2 Abated by Electrified Heat=
 	Chemicals Stack CO2 Freed from Furnaces by Electrified Heat
 	* (1 - FoOGDNG Fraction of Freed Off Gas Displacing Purchased Natural Gas)
+	+ Chemicals Stack CO2 Leaving with Sold Off Gas
 	~	g pollutant
-	~		|
+	~	Includes the carbon in surplus off-gas sold as pipeline gas; the buyers \
+		count it where they burn the gas.
+	|
 
 Chemicals Syngas Vent CO2 Avoided by Hydrogen Injection=
 	BAU Chemicals Process CO2 by Pool[syngas vent]
@@ -44696,12 +44805,13 @@ Fixed Electricity Demand Vector[ElecDemand,pprofile]=
 	~		|
 
 Flared Byproduct Fuel[Industry Category,Industrial Fuel]=
-	MAX(0, Byproduct Fuel Available to Industry[Industry Category,Industrial Fuel] - Industrial Fuel Use for Energy Purposes\
-		[Industrial Fuel,Industry Category])
+	(Unused Byproduct Fuel[Industry Category,Industrial Fuel]
+	  - Byproduct Fuel Sold[Industry Category,Industrial Fuel])
 	* BBDiC Boolean Byproduct Disposal is Combustion[Industrial Fuel]
 	~	BTU
-	~	Unused byproduct is burned anyway (flared): its emissions are counted with \
-		the industry's energy-related emissions and it pays carbon tax.
+	~	Unused byproduct that is not sold is burned anyway (flared): its emissions \
+		are counted with the industry's energy-related emissions and it pays \
+		carbon tax.
 	|
 
 Flat Hourly Load Factor=
@@ -53299,14 +53409,13 @@ Industrial Fuel Use for Energy before CCS and Methane Capture[Industrial Fuel,In
 Industrial Fuel Use for Energy before CCS and Methane Capture[natural gas if,Industry Category\
 		]=
 	MAX(0,
-	  SUM(Industrial Equipment Energy Use by Fuel Type and Process[Industry Category,natural gas if\
-		,Industrial Process!])
-	  + Change in Industrial Fuel Use due to CHP[Industry Category,natural gas if]
+	  Industrial Natural Gas Use before Free Gas[Industry Category]
 	  - Chemicals Natural Gas Displaced by Freed Off Gas by Industry[Industry Category])
 	~	BTU
 	~	Natural gas nets off the cracker off-gas that electrified heat frees and \
 		the chemicals industry burns in place of purchased gas (zero for every \
-		industry but chemicals 20).
+		industry but chemicals 20). Off-gas left over at the zero floor is Surplus \
+		Off Gas by Industry.
 	|
 
 Industrial Fuel Use for Energy Purposes[Industrial Fuel,Industry Category] :EXCEPT:  \
@@ -53421,6 +53530,13 @@ Industrial Heating Process Fuel Use before Measures[Industry Category,Industrial
 Industrial Hydrogen Heating Use by Process[industrial heating process]=
 	SUM(Industrial Equipment Energy Use by Fuel Type and Process before Waste Heat Recovery\
 		[Industry Category!,hydrogen if,industrial heating process])
+	~	BTU
+	~		|
+
+Industrial Natural Gas Use before Free Gas[Industry Category]=
+	SUM(Industrial Equipment Energy Use by Fuel Type and Process[Industry Category,natural gas if\
+		,Industrial Process!])
+	+ Change in Industrial Fuel Use due to CHP[Industry Category,natural gas if]
 	~	BTU
 	~		|
 
@@ -63537,6 +63653,21 @@ OCCF Dollars per Small Output Currency Unit=
 	)
 	~	$/output currency unit
 	~		|
+
+Off Gas Methane Energy Share=
+	MIN(1,
+	  ZIDZ(
+	    Grams per Metric Ton Pollutant,
+	    OGHCpTSCA Off Gas Heat Content per Ton of Stack CO2 Abated
+	    * Industrial Fuel Pollutant Emissions Intensities This Year[chemicals 20,CO2,natural gas if\
+		]
+	  )
+	)
+	~	Dmnl
+	~	Treats the off-gas as methane plus hydrogen: all of its carbon is in the \
+		methane. Only the methane can be sold as pipeline gas; the hydrogen is \
+		flared, with no CO2.
+	|
 
 Off Grid Capacity for Green Hydrogen Demand[Electricity Source]=
 	New Off Grid Capacity for Green Hydrogen Demand[Electricity Source]
@@ -74325,6 +74456,21 @@ Revenue from CES Credits per Unit Electricity Output by Plant Type[Electricity S
 	~	$/(MW*hr)
 	~		|
 
+Revenue from Surplus Byproduct Gas Sold[Industry Category,Industrial Fuel] :EXCEPT: [\
+		Industry Category,natural gas if]=
+	0 ~~|
+Revenue from Surplus Byproduct Gas Sold[Industry Category,natural gas if]=
+	(Surplus Off Gas Methane Sold by Industry[Industry Category]
+	  + Byproduct Fuel Sold[Industry Category,natural gas if])
+	* (Industrial Fuel Cost per Unit Energy[Industry Category,natural gas if]
+	  - Industrial Fuel Total Tax or Subsidy Amount per Unit Energy[Industry Category,natural gas if\
+		])
+	~	$
+	~	Sold at the industry's own pretax gas price. Captured methane earns nothing \
+		here because the methane capture cost curves already count the value of \
+		the recovered gas.
+	|
+
 RFCCpU Recycled Feedstock Capital Cost per Unit Annual Feedstock=
 	GET DIRECT CONSTANTS(
 	   'InputData/indst/_chemicals/RFI/RFCCpU.csv',
@@ -76102,6 +76248,16 @@ Share of Total Electricity Dispatched by Hour by Plant Type[Electricity Timeslic
 	~	Dmnl
 	~		|
 
+Share of Unused Byproduct Fuel Sold[Industry Category,Industrial Fuel] :EXCEPT: [Industry Category\
+		,natural gas if]=
+	0 ~~|
+Share of Unused Byproduct Fuel Sold[Industry Category,natural gas if]=
+	SoSBGS Share of Surplus Byproduct Gas Sold[Industry Category]
+	~	Dmnl
+	~	Only by-product gas has a sale route (the gas network); other by-product \
+		fuels are flared or left unused.
+	|
+
 Share of Vehicle Charging at Private Chargers[Cargo Type, Vehicle Type] :EXCEPT: [passenger\
 		,LDVs]=
 	
@@ -77058,6 +77214,15 @@ SoRFUaEP Share of Refining Fuel Use at Ethanol Plants=
 	   'InputData/indst/SoRFUaEP/SoRFUaEP.csv',
 	   ',',
 	   'B2'
+	)
+	~	Dmnl
+	~		|
+
+SoSBGS Share of Surplus Byproduct Gas Sold[Industry Category]=
+	GET DIRECT CONSTANTS(
+	'InputData/indst/SoSBGS/SoSBGS.csv',
+	',',
+	'B2*'
 	)
 	~	Dmnl
 	~		|
@@ -80089,6 +80254,39 @@ Summed CES and RPS Credit Price=
 	Optimized RPS Credit Price
 	+ Optimized CES Credit Price
 	~	$/(MW*hour)
+	~		|
+
+Surplus Byproduct Gas Sold by Industry[Industry Category]=
+	Surplus Off Gas Methane Sold by Industry[Industry Category]
+	+ SoSBGS Share of Surplus Byproduct Gas Sold[Industry Category]
+	  * Surplus Captured Methane by Industry[Industry Category]
+	+ Byproduct Fuel Sold[Industry Category,natural gas if]
+	~	BTU
+	~		|
+
+Surplus Captured Methane by Industry[Industry Category]=
+	MAX(0,
+	  Change in Methane Captured by Industry[Industry Category]
+	  - Industrial Fuel Use for Energy before CCS and Methane Capture[natural gas if,Industry Category\
+		]
+	  - Fuel Used for CCS by Industry Sector[natural gas if,Industry Category])
+	~	BTU
+	~	No BAU twin: captured methane is netted against gas use only in the \
+		policy case.
+	|
+
+Surplus Off Gas by Industry[Industry Category]=
+	MAX(0,
+	  Chemicals Natural Gas Displaced by Freed Off Gas by Industry[Industry Category]
+	  - Industrial Natural Gas Use before Free Gas[Industry Category])
+	~	BTU
+	~		|
+
+Surplus Off Gas Methane Sold by Industry[Industry Category]=
+	SoSBGS Share of Surplus Byproduct Gas Sold[Industry Category]
+	* Surplus Off Gas by Industry[Industry Category]
+	* Off Gas Methane Energy Share
+	~	BTU
 	~		|
 
 Surviving Capacity Available After Green Hydrogen Demand[Hydrogen Production Pathway]\
@@ -84117,6 +84315,11 @@ Total Subsidies per Unit Electricity Output Adjusted for Lifetime[Electricity So
 	~	$/(MW*hour)
 	~		|
 
+Total Surplus Byproduct Gas Sold=
+	SUM(Surplus Byproduct Gas Sold by Industry[Industry Category!])
+	~	BTU
+	~		|
+
 Total Surviving Capacity Used for Low Carbon Hydrogen Production=
 	MIN(
 	  Low Carbon Hydrogen Demand,
@@ -85521,6 +85724,13 @@ Unserved Steel Demand This Year=
 		allocation is blocked, e.g. every ore-based pathway shareweight zero while \
 		the scrap cap binds). Should be zero in any healthy run.
 	|
+
+Unused Byproduct Fuel[Industry Category,Industrial Fuel]=
+	MAX(0,
+	  Byproduct Fuel Available to Industry[Industry Category,Industrial Fuel]
+	  - Industrial Fuel Use for Energy Purposes[Industrial Fuel,Industry Category])
+	~	BTU
+	~		|
 
 Unviable Fleet Retirement Schedule Base[Electricity Source]= INTEG (
 	Change in Unviable Fleet Retirement Schedule Base[Electricity Source],
@@ -102142,8 +102352,8 @@ Calculating Change in Exports and Domestic Consumption for Nonfuel Industries
 1,281,280,132,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,282,Last Year BAU Percent Change in Fuel Production from Calculated Fuel Demand,1844,4286,75,30,8,2,0,23,-1,0,0,0,128-128-128,192-192-192,||I|128-128-128,0,0,0,0,0,0
 1,283,282,136,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,284,1910,1568,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-1,285,1911,1850,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,284,1883,1568,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,285,1884,1823,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,286,Fraction of Industry Covered by Carbon Tax Border Adjustment,2419,-1293,75,30,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 10,287,Boolean Use Non BAU Carbon Tax Border Adjustment Industry Qualification This Year,2419,-1417,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,288,BFoICbCTBA BAU Fraction of Industry Covered by Carbon Tax Border Adjustment,2589,-1293,75,30,8,3,0,4,-1,0,0,0,-1--1--1,192-128-192,|||0-0-0,0,0,0,0,0,0
@@ -102270,7 +102480,7 @@ We need to use "Last Year" versions of "Output by ISIC Code" and "Percent Change
 1,390,383,384,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
 10,391,Industrial Equipment Capital Cost per Unit Energy Before Efficiency Standards,3615,1854,91,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 10,392,IECCpUAEU Industrial Equipment Capital Cost per Unit Annual Energy Use,3130,1660,73,32,8,131,0,4,-1,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-1,393,392,1755,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
+1,393,392,1728,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
 10,394,One Year,3125,1699,50,11,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,395,Present Value of Industrial Equipment Costs per Unit Energy,4303,2270,73,32,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 1,396,395,310,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
@@ -103635,307 +103845,361 @@ Limiting Byproduct Fuel to What Each Industry Produces
 10,1721,BAU Industrial Fuel Use for Energy Purposes,-250,4115,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,1722,SoFCTiBoSFbI Share of Fuel Consumption That is Byproduct or Secondary Fuels by Industry,10,4115,82,46,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
 10,1723,Byproduct Availability Transition Width,790,4115,75,30,8,3,0,4,-1,0,0,0,-1--1--1,192-255-192,|||0-0-0,0,0,0,0,0,0
-10,1724,Percent Change in Production due to Policies,-250,4230,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1725,Byproduct Fuel Available to Industry,10,4230,75,30,8,3,0,4,-1,0,0,0,-1--1--1,192-192-192,|||0-0-0,0,0,0,0,0,0
-10,1726,Byproduct Unused Fraction,270,4230,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1727,Last Year Byproduct Unused Fraction,530,4230,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1728,Byproduct Share of Marginal Fuel Use,790,4230,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1729,Industrial Fuel Use for Energy Purposes,270,4345,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1730,Industrial Fuel Use for Energy Purposes,-250,4460,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1731,Flared Byproduct Fuel,10,4460,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1732,Byproduct Fuel Used by Industry,270,4460,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1733,Purchased Industrial Fuel Use for Energy Purposes,530,4460,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1734,BBDiC Boolean Byproduct Disposal is Combustion,10,4575,75,30,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-12,1735,0,790,4355,95,32,8,135,0,4,-1,0,0,0,-1--1--1,255-255-128,|||0-0-0,0,0,0,0,0,0
-Sets next year's fuel choice cost (Fuel Choice for New Industrial Equipment)
-1,1736,1721,1725,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1737,1722,1725,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1738,1725,1726,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1739,1729,1726,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1740,1726,1727,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1741,1727,1728,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1742,1723,1728,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1743,1725,1731,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1744,1730,1731,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1745,1734,1731,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1746,1725,1732,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1747,1729,1732,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1748,1729,1733,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1749,1732,1733,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1750,1724,1725,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1751,BIFU Corn Feedstock per Unit Ethanol Produced,100,394,75,30,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-1,1752,1751,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1753,BFPIaE BAU Fuel Production Imports and Exports,100,290,75,30,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-1,1754,1753,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1755,Industrial Equipment Base Capital Cost per Unit Annual Energy Use,3380,1590,91,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,1756,IECCpUAEU Electric Equipment Capital Cost per Unit Annual Energy Use for Low Temperature Heat,3130,1760,95,34,8,131,0,4,-1,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-1,1757,1756,1755,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
-1,1758,1755,1759,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
-10,1759,Industrial Equipment Capital Cost per Unit Annual Energy Use after Heat Pump Learning,3380,1722,105,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,1760,IECCpUAEU Heat Pump Share of Electric Equipment Capital Cost,3130,1860,75,34,8,131,0,4,-1,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,1761,Heat Pump Cost Reduction from Learning,3615,1600,75,28,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-1,1762,1759,391,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1763,1760,1759,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1764,1761,1759,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1765,IELC Industrial Equipment Logit Coefficient for Fuel Choice,4959,2404,73,32,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,1766,IELC Industrial Equipment Logit Coefficient for Fuel Choice,11269,2382,54,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1767,1765,769,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1768,1766,1164,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,1769,0,-616,5992,774,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
+10,1724,BIFU Corn Feedstock per Unit Ethanol Produced,100,394,75,30,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+1,1725,1724,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1726,BFPIaE BAU Fuel Production Imports and Exports,100,290,75,30,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+1,1727,1726,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1728,Industrial Equipment Base Capital Cost per Unit Annual Energy Use,3380,1590,91,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,1729,IECCpUAEU Electric Equipment Capital Cost per Unit Annual Energy Use for Low Temperature Heat,3130,1760,95,34,8,131,0,4,-1,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+1,1730,1729,1728,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
+1,1731,1728,1732,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
+10,1732,Industrial Equipment Capital Cost per Unit Annual Energy Use after Heat Pump Learning,3380,1722,105,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,1733,IECCpUAEU Heat Pump Share of Electric Equipment Capital Cost,3130,1860,75,34,8,131,0,4,-1,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1734,Heat Pump Cost Reduction from Learning,3615,1600,75,28,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+1,1735,1732,391,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1736,1733,1732,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1737,1734,1732,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1738,IELC Industrial Equipment Logit Coefficient for Fuel Choice,4959,2404,73,32,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1739,IELC Industrial Equipment Logit Coefficient for Fuel Choice,11269,2382,54,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1740,1738,769,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1741,1739,1164,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,1742,0,-616,5992,774,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
 Pollution Border Fee
-12,1770,0,-840,6142,470,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+12,1743,0,-840,6142,470,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Pricing Imports at the Pollution Border Fee
-10,1771,Pollution Border Fee Share of Import Value,-520,6379,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1772,Pollution Border Fee Rate by Industry This Year,-520,6269,75,27,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,1773,CO2e Intensity of Imports Subject to Carbon Border Charge,-520,6489,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1774,Pollution Border Fee Charges Full Import Intensity,-780,6379,75,27,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,1775,Industrial Emissions per Unit Output,-1040,6379,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1776,Pollution Border Fee Share of Import Value,1140,-1306,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1777,Industry Eligibility for Clean Heat Credits,3829,1662,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1778,BAU Clean Industrial Heat Subsidy Rate by Fuel Type,3629,2549,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1779,Industry Eligibility for Clean Heat Credits,3979,2062,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1780,Industry Eligibility for Clean Heat Credits,11032,2271,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1781,Industry Eligibility for Clean Heat Credits,10224,2227,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1782,Industry Eligibility for Clean Heat Credits,11635,3642,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1783,Industry Eligibility for Clean Heat Credits,11440,3934,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1784,Chemicals Intensity Standard Price by Industry,1618,4197,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1785,1772,1771,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1786,1773,1771,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1787,1774,1771,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1788,1776,1569,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1789,1777,525,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1790,1778,412,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1791,1779,412,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1792,1780,1163,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1793,1781,1346,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1794,1782,1358,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1795,1783,1361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1796,1784,463,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1797,Pollution Border Fee Domestic Benchmark Intensity,-780,6489,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1798,DCIoO Domestic CO2e Intensity of Output by Industry Category,-1040,6489,75,34,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,1799,Industrial Emissions per Unit Output Excluding F Gases,-1040,6599,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1800,Start Year Industrial Emissions per Unit Output Excluding F Gases,-780,6599,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1801,Grams per Metric Ton CO2e,-1300,6489,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1802,Last Year Output by ISIC Code,-1300,6599,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1803,Industrial Sector CO2e Emissions,-1300,6709,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1804,Industrial Sector Pollutant Emissions,-1040,6709,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1805,GWP by Pollutant,-780,6709,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1806,1798,1797,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1807,1775,1797,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1808,1799,1797,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1809,1800,1797,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1810,1797,1771,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1811,1799,1800,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1812,1801,1799,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1813,1802,1799,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1814,1803,1799,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1815,1804,1799,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1816,1805,1799,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1817,Time,-520,6599,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1818,INITIAL TIME,-520,6709,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1819,1817,1800,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1820,1818,1800,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1821,Chemicals Fossil Feedstock Avoided by Bio Feedstock,340,3229,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1822,Chemicals Biomass Feedstock Added for Bio Feedstock,665,3429,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1823,Chemicals Diffuse CO2 Avoided by Bio Feedstock,2795,4020,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1824,BAU Chemicals Diffuse CO2 Avoided by Bio Feedstock,3055,4185,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1825,BAU Chemicals Diffuse CO2 Avoided by Bio Feedstock,2635,4364,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1826,1821,1505,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1827,1822,1505,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1828,1823,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1829,1824,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1830,1825,20,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1831,Chemicals Fossil Feedstock Avoided by Recycled Feedstock,340,3489,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1832,1831,1505,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1833,Chemicals Diffuse CO2 Avoided by Recycled Feedstock,2640,4180,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1834,1833,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1835,BAU Chemicals Diffuse CO2 Avoided by Recycled Feedstock,2320,3900,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1836,1835,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1837,Chemicals Recycled Feedstock Waste Industry CO2 Change,2560,4440,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1838,1837,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1839,BAU Chemicals Recycled Feedstock Waste Industry CO2 Change,2560,4020,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1840,1839,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1841,BAU Chemicals Diffuse CO2 Avoided by Recycled Feedstock,2800,4420,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1842,1841,20,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1843,BAU Chemicals Recycled Feedstock Waste Industry CO2 Change,3060,4280,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1844,1843,20,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,1845,0,890,7199,2280,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
+10,1744,Pollution Border Fee Share of Import Value,-520,6379,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1745,Pollution Border Fee Rate by Industry This Year,-520,6269,75,27,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,1746,CO2e Intensity of Imports Subject to Carbon Border Charge,-520,6489,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1747,Pollution Border Fee Charges Full Import Intensity,-780,6379,75,27,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,1748,Industrial Emissions per Unit Output,-1040,6379,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1749,Pollution Border Fee Share of Import Value,1140,-1306,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1750,Industry Eligibility for Clean Heat Credits,3829,1662,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1751,BAU Clean Industrial Heat Subsidy Rate by Fuel Type,3629,2549,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1752,Industry Eligibility for Clean Heat Credits,3979,2062,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1753,Industry Eligibility for Clean Heat Credits,11032,2271,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1754,Industry Eligibility for Clean Heat Credits,10224,2227,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1755,Industry Eligibility for Clean Heat Credits,11635,3642,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1756,Industry Eligibility for Clean Heat Credits,11440,3934,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1757,Chemicals Intensity Standard Price by Industry,1618,4197,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1758,1745,1744,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1759,1746,1744,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1760,1747,1744,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1761,1749,1569,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1762,1750,525,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1763,1751,412,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1764,1752,412,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1765,1753,1163,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1766,1754,1346,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1767,1755,1358,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1768,1756,1361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1769,1757,463,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1770,Pollution Border Fee Domestic Benchmark Intensity,-780,6489,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1771,DCIoO Domestic CO2e Intensity of Output by Industry Category,-1040,6489,75,34,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1772,Industrial Emissions per Unit Output Excluding F Gases,-1040,6599,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1773,Start Year Industrial Emissions per Unit Output Excluding F Gases,-780,6599,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1774,Grams per Metric Ton CO2e,-1300,6489,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1775,Last Year Output by ISIC Code,-1300,6599,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1776,Industrial Sector CO2e Emissions,-1300,6709,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1777,Industrial Sector Pollutant Emissions,-1040,6709,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1778,GWP by Pollutant,-780,6709,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1779,1771,1770,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1780,1748,1770,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1781,1772,1770,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1782,1773,1770,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1783,1770,1744,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1784,1772,1773,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1785,1774,1772,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1786,1775,1772,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1787,1776,1772,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1788,1777,1772,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1789,1778,1772,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1790,Time,-520,6599,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1791,INITIAL TIME,-520,6709,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1792,1790,1773,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1793,1791,1773,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1794,Chemicals Fossil Feedstock Avoided by Bio Feedstock,340,3229,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1795,Chemicals Biomass Feedstock Added for Bio Feedstock,665,3429,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1796,Chemicals Diffuse CO2 Avoided by Bio Feedstock,2795,4020,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1797,BAU Chemicals Diffuse CO2 Avoided by Bio Feedstock,3055,4185,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1798,BAU Chemicals Diffuse CO2 Avoided by Bio Feedstock,2635,4364,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1799,1794,1505,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1800,1795,1505,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1801,1796,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1802,1797,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1803,1798,20,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1804,Chemicals Fossil Feedstock Avoided by Recycled Feedstock,340,3489,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1805,1804,1505,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1806,Chemicals Diffuse CO2 Avoided by Recycled Feedstock,2640,4180,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1807,1806,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1808,BAU Chemicals Diffuse CO2 Avoided by Recycled Feedstock,2320,3900,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1809,1808,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1810,Chemicals Recycled Feedstock Waste Industry CO2 Change,2560,4440,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1811,1810,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1812,BAU Chemicals Recycled Feedstock Waste Industry CO2 Change,2560,4020,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1813,1812,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1814,BAU Chemicals Diffuse CO2 Avoided by Recycled Feedstock,2800,4420,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1815,1814,20,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1816,BAU Chemicals Recycled Feedstock Waste Industry CO2 Change,3060,4280,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1817,1816,20,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,1818,0,890,7199,2280,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
 Free Allocation of Carbon Permits to Industry
-12,1846,0,-1155,7349,235,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+12,1819,0,-1155,7349,235,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Setting Free Allocation Shares and Benchmarks
-10,1847,FASbIC Free Allocation Share by Industry Category,-1285,7476,75,27,8,3,0,4,0,0,0,0,-1--1--1,192-128-192,|||0-0-0,0,0,0,0,0,0
-10,1848,BFASbIC BAU Free Allocation Share by Industry Category,-1285,7706,75,27,8,3,0,4,0,0,0,0,-1--1--1,192-128-192,|||0-0-0,0,0,0,0,0,0
-10,1849,Free Allocation Share by Industry Category,-1025,7591,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1850,Start Year Emissions Eligible for General Free Allocation per Unit Output,-1025,7936,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1851,INITIAL TIME,-1025,7821,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,1852,BAU Industry Emissions Eligible for General Free Allocation,-1025,8051,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1853,BAU Last Year Output by ISIC Code,-1285,7936,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1854,Boolean Use Non BAU Free Allocation Share This Year,-1025,7476,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-12,1855,0,-225,7349,495,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,1820,FASbIC Free Allocation Share by Industry Category,-1285,7476,75,27,8,3,0,4,0,0,0,0,-1--1--1,192-128-192,|||0-0-0,0,0,0,0,0,0
+10,1821,BFASbIC BAU Free Allocation Share by Industry Category,-1285,7706,75,27,8,3,0,4,0,0,0,0,-1--1--1,192-128-192,|||0-0-0,0,0,0,0,0,0
+10,1822,Free Allocation Share by Industry Category,-1025,7591,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1823,Start Year Emissions Eligible for General Free Allocation per Unit Output,-1025,7936,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1824,INITIAL TIME,-1025,7821,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1825,BAU Industry Emissions Eligible for General Free Allocation,-1025,8051,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1826,BAU Last Year Output by ISIC Code,-1285,7936,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1827,Boolean Use Non BAU Free Allocation Share This Year,-1025,7476,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+12,1828,0,-225,7349,495,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Measuring Emissions Eligible for Free Permits
-10,1856,Industry Emissions Eligible for Free Allocation,-355,7706,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1857,Industry Emissions Eligible for General Free Allocation,-95,7706,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1858,Cement Emissions Eligible for Free Allocation,-95,7936,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1859,Industrial Fuel Use for Energy Purposes,-355,7591,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,1860,Flared Byproduct Fuel,-355,7821,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1861,Industrial Fuel Taxable CO2e Emissions Intensity,-615,7706,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1862,Grams per Metric Ton CO2e,-615,7591,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,1863,Amount of Combustion CO2 Sequestered by Industry Sector,-95,7591,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1864,Does Carbon Tax Exempt Process Emissions This Year,-615,7821,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1865,Process Emissions in CO2e in Metric Tons,-615,7936,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1866,Industry Pollutants Taxed by Carbon Pricing,-615,7476,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1867,Does Carbon Tax Exempt Process Emissions This Year,-95,8051,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1868,Cement Process CO2 Emissions,-355,7936,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,1869,Cement Process CO2 Captured by Pathway Capture,35,7821,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1870,Industry Pollutants Taxed by Carbon Pricing,-355,8051,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1871,Cement Kiln Combustion CO2 Emissions,165,8051,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1872,Cement Combustion CO2 Captured by Pathway Capture,-355,8166,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1873,Grams per Metric Ton CO2e,-355,7878,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,1874,Steel Taxed CO2 for Output Based Allocation,165,7591,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-12,1875,0,1095,7349,625,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,1829,Industry Emissions Eligible for Free Allocation,-355,7706,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1830,Industry Emissions Eligible for General Free Allocation,-95,7706,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1831,Cement Emissions Eligible for Free Allocation,-95,7936,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1832,Industrial Fuel Use for Energy Purposes,-355,7591,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,1833,Flared Byproduct Fuel,-355,7821,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1834,Industrial Fuel Taxable CO2e Emissions Intensity,-615,7706,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1835,Grams per Metric Ton CO2e,-615,7591,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,1836,Amount of Combustion CO2 Sequestered by Industry Sector,-95,7591,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1837,Does Carbon Tax Exempt Process Emissions This Year,-615,7821,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1838,Process Emissions in CO2e in Metric Tons,-615,7936,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1839,Industry Pollutants Taxed by Carbon Pricing,-615,7476,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1840,Does Carbon Tax Exempt Process Emissions This Year,-95,8051,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1841,Cement Process CO2 Emissions,-355,7936,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,1842,Cement Process CO2 Captured by Pathway Capture,35,7821,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1843,Industry Pollutants Taxed by Carbon Pricing,-355,8051,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1844,Cement Kiln Combustion CO2 Emissions,165,8051,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1845,Cement Combustion CO2 Captured by Pathway Capture,-355,8166,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1846,Grams per Metric Ton CO2e,-355,7878,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,1847,Steel Taxed CO2 for Output Based Allocation,165,7591,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+12,1848,0,1095,7349,625,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Paying the Free Allocation Rebate
-10,1876,Industry General Free Allocation Allowances,835,7706,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1877,Industry Sector Carbon Tax Rebate from General Free Allocation,1095,7706,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1878,Industry Sector Carbon Tax Rebate from Free Allocation,1355,7706,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1879,FABaSoSYI Free Allocation Benchmark as Share of Start Year Intensity,835,7844,75,34,8,3,0,4,0,0,0,0,-1--1--1,192-128-192,|||0-0-0,0,0,0,0,0,0
-10,1880,Steel Carbon Tax Rebate from Output Based Allocation,1355,7936,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1881,Free Allocation Rebate per Dollar of Output,1615,7706,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1882,Free Allocation Share by Industry Category,1355,8051,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1883,Steel Benchmark Allowances for Output Based Allocation,1095,7936,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1884,Steel Taxed CO2 for Output Based Allocation,1225,7821,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1885,Carbon Tax Rate,1485,7821,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1886,Fraction of Industry Category Subject to Carbon Tax,1095,8051,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1887,Free Allocation Share by Industry Category,1095,7591,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1888,Industry Emissions Eligible for General Free Allocation,835,7591,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1889,Carbon Tax Rate,1355,7591,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1890,Fraction of Industry Category Subject to Carbon Tax,835,7476,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1891,Start Year Emissions Eligible for General Free Allocation per Unit Output,575,7706,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1892,Last Year Output by ISIC Code,575,7591,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,1893,Cement Carbon Tax Rebate from Output Based Allocation,1615,7591,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1894,Last Year Output by ISIC Code,1615,7878,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-12,1895,0,2545,7349,625,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,1849,Industry General Free Allocation Allowances,835,7706,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1850,Industry Sector Carbon Tax Rebate from General Free Allocation,1095,7706,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1851,Industry Sector Carbon Tax Rebate from Free Allocation,1355,7706,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1852,FABaSoSYI Free Allocation Benchmark as Share of Start Year Intensity,835,7844,75,34,8,3,0,4,0,0,0,0,-1--1--1,192-128-192,|||0-0-0,0,0,0,0,0,0
+10,1853,Steel Carbon Tax Rebate from Output Based Allocation,1355,7936,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1854,Free Allocation Rebate per Dollar of Output,1615,7706,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1855,Free Allocation Share by Industry Category,1355,8051,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1856,Steel Benchmark Allowances for Output Based Allocation,1095,7936,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1857,Steel Taxed CO2 for Output Based Allocation,1225,7821,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1858,Carbon Tax Rate,1485,7821,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1859,Fraction of Industry Category Subject to Carbon Tax,1095,8051,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1860,Free Allocation Share by Industry Category,1095,7591,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1861,Industry Emissions Eligible for General Free Allocation,835,7591,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1862,Carbon Tax Rate,1355,7591,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1863,Fraction of Industry Category Subject to Carbon Tax,835,7476,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1864,Start Year Emissions Eligible for General Free Allocation per Unit Output,575,7706,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1865,Last Year Output by ISIC Code,575,7591,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,1866,Cement Carbon Tax Rebate from Output Based Allocation,1615,7591,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1867,Last Year Output by ISIC Code,1615,7878,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+12,1868,0,2545,7349,625,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Deducting Free Permits from the Border Charge
-10,1896,Module Free Allocation Benchmark Allowances,2285,7713,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1897,Free Allocation per Dollar of Domestic Output,2545,7598,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1898,Share of Import CO2e Charged by Carbon Border Charge,2805,7598,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1899,Last Year Share of Import CO2e Charged by Carbon Border Charge,3065,7598,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1900,Free Allocation Share by Industry Category,2545,7483,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1901,FABaSoSYI Free Allocation Benchmark as Share of Start Year Intensity,2545,7713,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,1902,Start Year Emissions Eligible for General Free Allocation per Unit Output,2285,7598,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1903,Last Year Output by ISIC Code,2285,7483,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,1904,CABI Cement Allocation Benchmark Intensity,2285,7828,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,1905,Clinker Production by Pathway,2025,7713,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,1906,Steel Benchmark Allowances for Output Based Allocation,2025,7598,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1907,CO2e Intensity of Imports Subject to Carbon Border Charge,2805,7483,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1908,Carbon Border Charge Benchmark Intensity,2805,7713,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1909,Free Allocation Rebate per Dollar of Output,705,-1575,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1910,Free Allocation per Dollar of Domestic Output,1130,-1380,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1911,Time,-1285,7821,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1912,1564,1565,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-1,1913,1847,1849,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1914,1848,1849,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1915,1851,1850,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1916,1852,1850,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1917,1853,1850,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1918,1854,1849,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1919,1856,1857,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1920,1858,1857,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1921,1859,1856,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1922,1860,1856,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1923,1861,1856,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1924,1862,1856,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1925,1863,1856,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1926,1864,1856,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1927,1865,1856,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1928,1866,1856,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1929,1867,1858,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1930,1868,1858,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1931,1869,1858,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1932,1870,1858,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1933,1871,1858,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1934,1872,1858,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1935,1873,1858,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1936,1874,1857,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1937,1879,1876,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1938,1876,1877,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1939,1877,1878,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1940,1880,1878,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1941,1878,1881,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1942,1882,1880,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1943,1883,1880,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1944,1884,1880,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1945,1885,1880,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1946,1886,1880,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1947,1887,1877,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1948,1888,1877,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1949,1889,1877,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1950,1890,1877,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1951,1891,1876,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1952,1892,1876,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1953,1893,1878,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1954,1894,1881,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1955,1896,1897,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1956,1898,1899,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1957,1900,1897,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1958,1901,1897,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1959,1902,1897,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1960,1903,1897,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1961,1904,1896,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1962,1905,1896,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1963,1906,1896,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1964,1907,1898,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1965,1908,1898,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1966,1909,1565,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-10,1967,Change in Industrial Fuel Use due to CHP,14060,2251,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1968,1967,42,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1969,Percent Change in Domestic Sales due to Remanufacturing,1985,-360,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1970,Change in Imports of Nonenergy Products due to Remanufacturing,1240,-814,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1971,1969,102,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1972,1970,192,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1973,Percent Change in Production due to Remanufacturing Supplier Savings,1700,-210,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1974,1973,102,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1975,Percent Change in Nonfuel Domestic Sales due to Policies for Revenue,2175,-180,75,30,8,131,0,4,0,0,0,0,-1--1--1,192-192-192,|||0-0-0,0,0,0,0,0,0
-10,1976,Percent Change in Nonenergy Industry Domestic Production due to Change in Passthrough Expenses,2450,-180,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1977,Percent Change in Production due to Material Efficiency by Industry Category,2450,-290,95,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1978,Percent Change in Agriculture Industry Production due to Nonanimal Product Shifting,1901,-140,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1979,1976,1975,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1980,1977,1975,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1981,1978,1975,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1982,79,1975,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1983,1969,1975,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1984,1973,1975,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1985,BAU Chemicals Bio Feedstock Waste Industry CO2 Change,2910,4120,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1986,BAU Chemicals Stack CO2 Avoided by Bio Feedstock,2720,4490,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1987,Chemicals Bio Feedstock Waste Industry CO2 Change,2430,4320,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1988,Chemicals Stack CO2 Avoided by Bio Feedstock,2160,3880,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1989,BAU Chemicals Bio Feedstock Waste Industry CO2 Change,2290,4230,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1990,BAU Chemicals Stack CO2 Avoided by Bio Feedstock,2750,4110,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1991,1985,20,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1992,1986,20,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1993,1987,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1994,1988,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1995,1989,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1996,1990,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1997,Grams Pollutant per Gram CO2e Unit Converter,-192,7867,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,1998,One Year,-48,472,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1999,One Year,2380,4476,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,2000,One Year,13143,2207,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,2001,One Year,502,3235,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,2002,One Year,71,7706,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,2003,One Year,2456,7800,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,2004,One Year,3096,3741,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,2005,One Year,1518,7948,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,2006,1997,1858,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,2007,1998,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,2008,1999,136,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,2009,2000,339,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,2010,2001,73,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,2011,2002,1857,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,2012,962,944,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,2013,936,920,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,2014,2003,1896,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,2015,2004,2,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,2016,2005,1880,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1869,Module Free Allocation Benchmark Allowances,2285,7713,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1870,Free Allocation per Dollar of Domestic Output,2545,7598,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1871,Share of Import CO2e Charged by Carbon Border Charge,2805,7598,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1872,Last Year Share of Import CO2e Charged by Carbon Border Charge,3065,7598,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1873,Free Allocation Share by Industry Category,2545,7483,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1874,FABaSoSYI Free Allocation Benchmark as Share of Start Year Intensity,2545,7713,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,1875,Start Year Emissions Eligible for General Free Allocation per Unit Output,2285,7598,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1876,Last Year Output by ISIC Code,2285,7483,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,1877,CABI Cement Allocation Benchmark Intensity,2285,7828,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,1878,Clinker Production by Pathway,2025,7713,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,1879,Steel Benchmark Allowances for Output Based Allocation,2025,7598,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1880,CO2e Intensity of Imports Subject to Carbon Border Charge,2805,7483,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1881,Carbon Border Charge Benchmark Intensity,2805,7713,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1882,Free Allocation Rebate per Dollar of Output,705,-1575,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1883,Free Allocation per Dollar of Domestic Output,1130,-1380,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1884,Time,-1285,7821,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1885,1564,1565,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,1886,1820,1822,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1887,1821,1822,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1888,1824,1823,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1889,1825,1823,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1890,1826,1823,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1891,1827,1822,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1892,1829,1830,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1893,1831,1830,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1894,1832,1829,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1895,1833,1829,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1896,1834,1829,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1897,1835,1829,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1898,1836,1829,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1899,1837,1829,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1900,1838,1829,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1901,1839,1829,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1902,1840,1831,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1903,1841,1831,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1904,1842,1831,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1905,1843,1831,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1906,1844,1831,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1907,1845,1831,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1908,1846,1831,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1909,1847,1830,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1910,1852,1849,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1911,1849,1850,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1912,1850,1851,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1913,1853,1851,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1914,1851,1854,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1915,1855,1853,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1916,1856,1853,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1917,1857,1853,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1918,1858,1853,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1919,1859,1853,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1920,1860,1850,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1921,1861,1850,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1922,1862,1850,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1923,1863,1850,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1924,1864,1849,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1925,1865,1849,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1926,1866,1851,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1927,1867,1854,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1928,1869,1870,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1929,1871,1872,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1930,1873,1870,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1931,1874,1870,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1932,1875,1870,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1933,1876,1870,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1934,1877,1869,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1935,1878,1869,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1936,1879,1869,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1937,1880,1871,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1938,1881,1871,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1939,1882,1565,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,1940,Change in Industrial Fuel Use due to CHP,14060,2251,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1941,1940,42,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1942,Percent Change in Domestic Sales due to Remanufacturing,1985,-360,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1943,Change in Imports of Nonenergy Products due to Remanufacturing,1240,-814,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1944,1942,102,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1945,1943,192,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1946,Percent Change in Production due to Remanufacturing Supplier Savings,1700,-210,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1947,1946,102,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1948,Percent Change in Nonfuel Domestic Sales due to Policies for Revenue,2175,-180,75,30,8,131,0,4,0,0,0,0,-1--1--1,192-192-192,|||0-0-0,0,0,0,0,0,0
+10,1949,Percent Change in Nonenergy Industry Domestic Production due to Change in Passthrough Expenses,2450,-180,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1950,Percent Change in Production due to Material Efficiency by Industry Category,2450,-290,95,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1951,Percent Change in Agriculture Industry Production due to Nonanimal Product Shifting,1901,-140,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1952,1949,1948,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1953,1950,1948,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1954,1951,1948,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1955,79,1948,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1956,1942,1948,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1957,1946,1948,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1958,BAU Chemicals Bio Feedstock Waste Industry CO2 Change,2910,4120,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1959,BAU Chemicals Stack CO2 Avoided by Bio Feedstock,2720,4490,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1960,Chemicals Bio Feedstock Waste Industry CO2 Change,2430,4320,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1961,Chemicals Stack CO2 Avoided by Bio Feedstock,2160,3880,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1962,BAU Chemicals Bio Feedstock Waste Industry CO2 Change,2290,4230,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1963,BAU Chemicals Stack CO2 Avoided by Bio Feedstock,2750,4110,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1964,1958,20,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1965,1959,20,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1966,1960,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1967,1961,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1968,1962,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1969,1963,293,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1970,Industrial Natural Gas Use before Free Gas,13890,2089,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1971,1970,42,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,1972,Percent Change in Production due to Policies,-250,4230,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1973,Byproduct Fuel Available to Industry,10,4230,75,30,8,3,0,4,-1,0,0,0,-1--1--1,192-192-192,|||0-0-0,0,0,0,0,0,0
+10,1974,Byproduct Unused Fraction,270,4230,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1975,Last Year Byproduct Unused Fraction,530,4230,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1976,Byproduct Share of Marginal Fuel Use,790,4230,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1977,Industrial Fuel Use for Energy Purposes,270,4345,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1978,Unused Byproduct Fuel,-250,4460,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1979,Flared Byproduct Fuel,10,4460,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1980,Byproduct Fuel Used by Industry,270,4460,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1981,Purchased Industrial Fuel Use for Energy Purposes,530,4460,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1982,BBDiC Boolean Byproduct Disposal is Combustion,10,4575,75,30,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+12,1983,0,790,4355,95,32,8,135,0,4,-1,0,0,0,-1--1--1,255-255-128,|||0-0-0,0,0,0,0,0,0
+Sets next year's fuel choice cost (Fuel Choice for New Industrial Equipment)
+1,1984,1721,1973,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1985,1722,1973,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1986,1973,1974,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1987,1977,1974,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1988,1974,1975,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1989,1975,1976,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1990,1723,1976,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1991,1978,1979,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1992,1982,1979,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1993,1973,1980,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1994,1977,1980,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1995,1977,1981,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1996,1980,1981,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1997,1972,1973,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,1998,0,341,4780,1041,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Selling Surplus By-product Gas
+10,1999,Industrial Natural Gas Use before Free Gas,-309,5200,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2000,Surplus Off Gas by Industry,55,5200,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2001,Off Gas Methane Energy Share,315,5039,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2002,SoSBGS Share of Surplus Byproduct Gas Sold,601,5039,75,26,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,2003,Surplus Off Gas Methane Sold by Industry,601,5200,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2004,Surplus Captured Methane by Industry,601,5430,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2005,Unused Byproduct Fuel,107,5683,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2006,Share of Unused Byproduct Fuel Sold,341,5821,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2007,Byproduct Fuel Sold,601,5683,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2008,Surplus Byproduct Gas Sold by Industry,965,5430,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2009,Total Surplus Byproduct Gas Sold,1277,5430,75,19,8,3,0,4,0,0,0,0,-1--1--1,255-192-128,|||0-0-0,0,0,0,0,0,0
+10,2010,Grams per Metric Ton Pollutant,315,4913,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,2011,OGHCpTSCA Off Gas Heat Content per Ton of Stack CO2 Abated,29,4913,75,33,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,2012,Industrial Fuel Pollutant Emissions Intensities This Year,29,5039,75,26,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,2013,Change in Methane Captured by Industry,601,5321,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2014,Industrial Fuel Use for Energy before CCS and Methane Capture,601,5539,75,26,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,2015,Fuel Used for CCS by Industry Sector,289,5430,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2016,Industrial Equipment Energy Use by Fuel Type and Process,-595,5131,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2017,Change in Industrial Fuel Use due to CHP,-595,5269,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2018,Byproduct Fuel Available to Industry,-179,5626,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,2019,Industrial Fuel Use for Energy Purposes,-179,5741,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,2020,Chemicals Natural Gas Displaced by Freed Off Gas by Industry,55,5315,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2021,SoSBGS Share of Surplus Byproduct Gas Sold,55,5821,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,2022,SoSBGS Share of Surplus Byproduct Gas Sold,965,5292,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,2023,1999,2000,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2024,2002,2003,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2025,2000,2003,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2026,2001,2003,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2027,2005,2007,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2028,2006,2007,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2029,2003,2008,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2030,2004,2008,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2031,2007,2008,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2032,2008,2009,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2033,2010,2001,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2034,2011,2001,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2035,2012,2001,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2036,2013,2004,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2037,2014,2004,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2038,2015,2004,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2039,2016,1999,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2040,2017,1999,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2041,2018,2005,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2042,2019,2005,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2043,2020,2000,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2044,2021,2006,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2045,2022,2008,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,2046,Byproduct Fuel Sold,10,4345,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,2047,2046,1979,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,2048,Share of Unused Byproduct Fuel Sold,970,4229,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,2049,2048,1976,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,2050,Grams Pollutant per Gram CO2e Unit Converter,-192,7867,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,2051,One Year,-48,472,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2052,One Year,2380,4476,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2053,One Year,13143,2207,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2054,One Year,502,3235,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2055,One Year,71,7706,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2056,One Year,2456,7800,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2057,One Year,3096,3741,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2058,One Year,1518,7948,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,2059,2050,1831,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2060,2051,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2061,2052,136,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2062,2053,339,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2063,2054,73,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2064,2055,1830,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2065,962,944,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2066,936,920,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2067,2056,1869,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2068,2057,2,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2069,2058,1853,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Industry - Cement
@@ -109739,76 +110003,91 @@ Paying Plants per Ton of Process CO2 Avoided
 1,925,917,911,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,926,918,911,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,927,919,912,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,928,Grams per Metric Ton CO2e,1180,261,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,929,Grams per Metric Ton CO2e,1440,376,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,930,Grams per Metric Ton CO2e,-1170,1274,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,931,Grams per Metric Ton CO2e,2990,1044,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,932,Grams per Metric Ton CO2e,2730,2900,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,933,Grams per Metric Ton CO2e,2990,3260,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,934,Grams per Metric Ton CO2e,3250,3260,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,935,Grams per Metric Ton CO2e,2211,5676,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,936,Grams per Metric Ton CO2e,30,6698,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,937,Grams Pollutant per Gram CO2e Unit Converter,400,365,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,938,Grams Pollutant per Gram CO2e Unit Converter,1411,316,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,939,Grams Pollutant per Gram CO2e Unit Converter,-1333,1262,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,940,Grams Pollutant per Gram CO2e Unit Converter,2560,1249,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,941,Grams Pollutant per Gram CO2e Unit Converter,2710,3115,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,942,Grams Pollutant per Gram CO2e Unit Converter,3413,3248,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,943,Grams Pollutant per Gram CO2e Unit Converter,2961,3327,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,944,Grams Pollutant per Gram CO2e Unit Converter,2601,5421,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,945,Grams Pollutant per Gram CO2e Unit Converter,475,6835,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,946,One Year,100,2400,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,947,One Year,2330,2374,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,948,One Year,3161,3034,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,949,One Year,5057,2637,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,950,One Year,-290,1534,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,951,One Year,4710,528,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,952,One Year,1351,578,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,953,One Year,4228,1683,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,954,Grams per Metric Ton CO2e,3070,793,75,20,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,955,Grams Pollutant per Gram CO2e Unit Converter,2900,803,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,956,Grams per Metric Ton CO2e,4625,1102,75,20,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,957,Grams Pollutant per Gram CO2e Unit Converter,4985,1227,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,958,Grams per Metric Ton CO2e,3410,603,75,20,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,959,Grams Pollutant per Gram CO2e Unit Converter,3760,418,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,960,Grams per Metric Ton CO2e,1130,2274,75,20,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,961,Grams Pollutant per Gram CO2e Unit Converter,1120,2634,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-1,962,928,32,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,963,929,34,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,964,930,74,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,965,931,158,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,966,932,251,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,967,934,254,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,968,933,258,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,969,935,911,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,970,936,322,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,971,936,320,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,972,937,32,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,973,938,34,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,974,939,74,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,975,940,158,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,976,941,251,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,977,942,254,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,978,943,258,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,979,944,911,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,980,945,320,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,981,945,322,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,982,946,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,983,947,483,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,984,948,254,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,985,949,604,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,986,950,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,987,951,449,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,988,952,34,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,989,953,554,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,990,954,443,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,991,955,443,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,992,956,549,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,993,957,549,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,994,958,700,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,995,959,700,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,996,960,721,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,997,961,721,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,928,Chemicals Stack CO2 Leaving with Sold Off Gas,660,736,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,929,Surplus Off Gas Methane Sold by Industry,400,736,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,930,Industrial Fuel Pollutant Emissions Intensities This Year,920,736,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,931,Percent Change in Production due to Policies,660,836,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,932,BAU Chemicals Stack CO2 Leaving with Sold Off Gas,2210,3130,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,933,BAU Chemicals Stack CO2 Leaving with Sold Off Gas,1770,3760,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,934,BAU Surplus Off Gas Methane Sold by Industry,1510,3760,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,935,Industrial Fuel Pollutant Emissions Intensities This Year,1770,3645,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,936,928,58,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,937,929,928,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,938,930,928,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,939,931,928,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,940,932,253,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,941,934,933,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,942,935,933,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,943,Grams per Metric Ton CO2e,1180,261,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,944,Grams per Metric Ton CO2e,1440,376,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,945,Grams per Metric Ton CO2e,-1170,1274,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,946,Grams per Metric Ton CO2e,2990,1044,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,947,Grams per Metric Ton CO2e,2730,2900,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,948,Grams per Metric Ton CO2e,2990,3260,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,949,Grams per Metric Ton CO2e,3250,3260,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,950,Grams per Metric Ton CO2e,2211,5676,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,951,Grams per Metric Ton CO2e,30,6698,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,952,Grams Pollutant per Gram CO2e Unit Converter,400,365,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,953,Grams Pollutant per Gram CO2e Unit Converter,1411,316,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,954,Grams Pollutant per Gram CO2e Unit Converter,-1333,1262,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,955,Grams Pollutant per Gram CO2e Unit Converter,2560,1249,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,956,Grams Pollutant per Gram CO2e Unit Converter,2710,3115,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,957,Grams Pollutant per Gram CO2e Unit Converter,3413,3248,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,958,Grams Pollutant per Gram CO2e Unit Converter,2961,3327,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,959,Grams Pollutant per Gram CO2e Unit Converter,2601,5421,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,960,Grams Pollutant per Gram CO2e Unit Converter,475,6835,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,961,One Year,100,2400,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,962,One Year,2330,2374,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,963,One Year,3161,3034,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,964,One Year,5057,2637,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,965,One Year,-290,1534,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,966,One Year,4710,528,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,967,One Year,1351,578,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,968,One Year,4228,1683,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,969,Grams per Metric Ton CO2e,3070,793,75,20,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,970,Grams Pollutant per Gram CO2e Unit Converter,2900,803,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,971,Grams per Metric Ton CO2e,4625,1102,75,20,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,972,Grams Pollutant per Gram CO2e Unit Converter,4985,1227,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,973,Grams per Metric Ton CO2e,3410,603,75,20,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,974,Grams Pollutant per Gram CO2e Unit Converter,3760,418,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,975,Grams per Metric Ton CO2e,1130,2274,75,20,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,976,Grams Pollutant per Gram CO2e Unit Converter,1120,2634,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+1,977,943,32,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,978,944,34,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,979,945,74,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,980,946,158,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,981,947,251,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,982,949,254,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,983,948,258,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,984,950,911,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,985,951,322,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,986,951,320,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,987,952,32,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,988,953,34,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,989,954,74,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,990,955,158,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,991,956,251,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,992,957,254,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,993,958,258,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,994,959,911,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,995,960,320,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,996,960,322,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,997,961,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,998,962,483,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,999,963,254,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1000,964,604,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1001,965,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1002,966,449,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1003,967,34,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1004,968,554,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1005,969,443,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1006,970,443,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1007,971,549,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1008,972,549,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1009,973,700,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1010,974,700,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1011,975,721,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1012,976,721,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Industry - CHP
@@ -110546,7 +110825,7 @@ Fuel Choice for New Industrial Equipment
 1,461,412,409,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,462,413,409,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,463,414,409,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,464,415,639,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,464,415,638,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,465,416,391,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,466,417,391,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,467,411,410,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
@@ -110704,7 +110983,7 @@ BAU Limiting Byproduct Fuel to What Each Industry Produces
 10,616,BAU Last Year Byproduct Unused Fraction,6420,2479,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,617,BAU Byproduct Share of Marginal Fuel Use,6680,2479,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,618,BAU Industrial Fuel Use for Energy Purposes,6160,2594,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,619,BAU Industrial Fuel Use for Energy Purposes,5640,2709,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,619,BAU Unused Byproduct Fuel,5640,2709,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,620,BAU Flared Byproduct Fuel,5900,2709,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,621,BAU Byproduct Fuel Used by Industry,6160,2709,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,622,BAU Purchased Industrial Fuel Use for Energy Purposes,6420,2709,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
@@ -110718,156 +110997,190 @@ Sets next year's fuel choice cost (Fuel Choice for New Industrial Equipment)
 1,629,615,616,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,630,616,617,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,631,613,617,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,632,614,620,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,633,619,620,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,634,623,620,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,635,614,621,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,636,618,621,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,637,618,622,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,638,621,622,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,639,BAU Industrial Equipment Capital Cost per Unit Annual Energy Use after Heat Pump Learning,5325,5060,105,36,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,640,IECCpUAEU Heat Pump Share of Electric Equipment Capital Cost,5110,5000,90,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,641,BAU Heat Pump Cost Reduction from Learning,5110,5120,75,28,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-1,642,639,391,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,643,641,639,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,644,640,639,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,645,IELC Industrial Equipment Logit Coefficient for Fuel Choice,10662,5544,54,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,646,IELC Industrial Equipment Logit Coefficient for Fuel Choice,7405,4945,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,647,645,147,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,648,646,398,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,649,0,1785,7903,1815,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
+1,632,619,620,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,633,623,620,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,634,614,621,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,635,618,621,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,636,618,622,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,637,621,622,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,638,BAU Industrial Equipment Capital Cost per Unit Annual Energy Use after Heat Pump Learning,5325,5060,105,36,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,639,IECCpUAEU Heat Pump Share of Electric Equipment Capital Cost,5110,5000,90,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,640,BAU Heat Pump Cost Reduction from Learning,5110,5120,75,28,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+1,641,638,391,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,642,640,638,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,643,639,638,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,644,IELC Industrial Equipment Logit Coefficient for Fuel Choice,10662,5544,54,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,645,IELC Industrial Equipment Logit Coefficient for Fuel Choice,7405,4945,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,646,644,147,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
+1,647,645,398,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,648,0,1785,7903,1815,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
 BAU Free Allocation of Carbon Permits to Industry
-12,650,0,595,8053,625,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+12,649,0,595,8053,625,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 BAU Measuring Emissions Eligible for Free Permits
-10,651,BAU Industry Emissions Eligible for Free Allocation,595,8601,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,652,BAU Industry Emissions Eligible for General Free Allocation,855,8601,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,653,BAU Cement Emissions Eligible for Free Allocation,855,8831,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,654,BAU Steel Taxed CO2 for Output Based Allocation,855,8417,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,655,BAU Industrial Fuel Use for Energy Purposes,595,8486,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,656,BAU Flared Byproduct Fuel,595,8716,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,657,BAU Industrial Fuel Taxable CO2e Emissions Intensity,335,8601,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,658,Grams per Metric Ton CO2e,335,8486,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,659,BAU Amount of Combustion CO2 Sequestered by Industry Sector,335,8716,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,660,BEPEfCT Boolean Exempt Process Emissions from Carbon Tax,335,8831,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,661,BAU Process Emissions in CO2e in Metric Tons,335,8371,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,662,BPTbCP BAU Industry Pollutants Taxed by Carbon Pricing,75,8486,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,663,BAU Steel Process CO2 Emissions,855,8302,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,664,BAU Steel Module CO2 Captured by Emissions Type,595,8417,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,665,BEPEfCT Boolean Exempt Process Emissions from Carbon Tax,595,8302,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,666,BAU Steel Production by Pathway,1115,8302,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,667,Steel Combustion CO2 Intensity per Ton by Pathway with BAU Trend,595,8187,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,668,BPTbCP BAU Industry Pollutants Taxed by Carbon Pricing,1115,8187,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,669,Grams per Metric Ton CO2e,985,8532,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,670,BEPEfCT Boolean Exempt Process Emissions from Carbon Tax,855,8946,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,671,BAU Cement Process CO2 Emissions,595,8831,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,672,BAU Cement Process CO2 Captured by Pathway Capture,985,8716,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,673,BPTbCP BAU Industry Pollutants Taxed by Carbon Pricing,595,8946,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,674,BAU Cement Kiln Combustion CO2 Emissions,1115,8946,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,675,BAU Cement Combustion CO2 Captured by Pathway Capture,595,9061,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,676,Grams per Metric Ton CO2e,595,8773,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-1,677,651,652,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,678,653,652,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,679,654,652,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,680,655,651,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,681,656,651,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,682,657,651,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,683,658,651,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,684,659,651,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,685,660,651,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,686,661,651,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,687,662,651,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,688,663,654,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,689,664,654,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,690,665,654,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,691,666,654,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,692,667,654,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,693,668,654,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,694,669,654,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,695,670,653,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,696,671,653,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,697,672,653,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,698,673,653,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,699,674,653,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,700,675,653,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,701,676,653,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,702,0,2045,8053,625,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,650,BAU Industry Emissions Eligible for Free Allocation,595,8601,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,651,BAU Industry Emissions Eligible for General Free Allocation,855,8601,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,652,BAU Cement Emissions Eligible for Free Allocation,855,8831,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,653,BAU Steel Taxed CO2 for Output Based Allocation,855,8417,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,654,BAU Industrial Fuel Use for Energy Purposes,595,8486,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,655,BAU Flared Byproduct Fuel,595,8716,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,656,BAU Industrial Fuel Taxable CO2e Emissions Intensity,335,8601,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,657,Grams per Metric Ton CO2e,335,8486,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,658,BAU Amount of Combustion CO2 Sequestered by Industry Sector,335,8716,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,659,BEPEfCT Boolean Exempt Process Emissions from Carbon Tax,335,8831,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,660,BAU Process Emissions in CO2e in Metric Tons,335,8371,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,661,BPTbCP BAU Industry Pollutants Taxed by Carbon Pricing,75,8486,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,662,BAU Steel Process CO2 Emissions,855,8302,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,663,BAU Steel Module CO2 Captured by Emissions Type,595,8417,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,664,BEPEfCT Boolean Exempt Process Emissions from Carbon Tax,595,8302,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,665,BAU Steel Production by Pathway,1115,8302,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,666,Steel Combustion CO2 Intensity per Ton by Pathway with BAU Trend,595,8187,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,667,BPTbCP BAU Industry Pollutants Taxed by Carbon Pricing,1115,8187,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,668,Grams per Metric Ton CO2e,985,8532,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,669,BEPEfCT Boolean Exempt Process Emissions from Carbon Tax,855,8946,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,670,BAU Cement Process CO2 Emissions,595,8831,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,671,BAU Cement Process CO2 Captured by Pathway Capture,985,8716,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,672,BPTbCP BAU Industry Pollutants Taxed by Carbon Pricing,595,8946,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,673,BAU Cement Kiln Combustion CO2 Emissions,1115,8946,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,674,BAU Cement Combustion CO2 Captured by Pathway Capture,595,9061,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,675,Grams per Metric Ton CO2e,595,8773,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+1,676,650,651,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,677,652,651,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,678,653,651,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,679,654,650,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,680,655,650,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,681,656,650,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,682,657,650,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,683,658,650,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,684,659,650,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,685,660,650,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,686,661,650,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,687,662,653,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,688,663,653,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,689,664,653,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,690,665,653,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,691,666,653,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,692,667,653,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,693,668,653,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,694,669,652,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,695,670,652,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,696,671,652,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,697,672,652,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,698,673,652,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,699,674,652,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,700,675,652,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,701,0,2045,8053,625,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 BAU Paying the Free Allocation Rebate
-10,703,BAU Industry General Free Allocation Allowances,1785,8302,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,704,BAU Industry Sector Carbon Tax Rebate from General Free Allocation,2045,8302,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,705,BAU Industry Sector Carbon Tax Rebate from Free Allocation,2305,8302,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,706,BAU Steel Carbon Tax Rebate from Output Based Allocation,2305,8532,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,707,BAU Free Allocation Rebate per Dollar of Output,2565,8302,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,708,BFASbIC BAU Free Allocation Share by Industry Category,2305,8647,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,709,BAU Steel Benchmark Allowances for Output Based Allocation,2045,8532,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,710,BAU Steel Taxed CO2 for Output Based Allocation,2175,8417,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,711,BCTR BAU Carbon Tax Rate,2435,8417,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,712,BFoICStCT BAU Fraction of Industry Category Subject to Carbon Tax,2045,8647,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,713,BFASbIC BAU Free Allocation Share by Industry Category,2045,8187,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,714,BAU Industry Emissions Eligible for General Free Allocation,1915,8417,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,715,BCTR BAU Carbon Tax Rate,1785,8187,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,716,BFoICStCT BAU Fraction of Industry Category Subject to Carbon Tax,2305,8187,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,717,FABaSoSYI Free Allocation Benchmark as Share of Start Year Intensity,1525,8302,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,718,Start Year Emissions Eligible for General Free Allocation per Unit Output,1655,8417,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,719,BAU Last Year Output by ISIC Code,1785,8532,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,720,BAU Cement Carbon Tax Rebate from Output Based Allocation,2565,8187,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,721,BAU Last Year Output by ISIC Code,2565,8474,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,702,BAU Industry General Free Allocation Allowances,1785,8302,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,703,BAU Industry Sector Carbon Tax Rebate from General Free Allocation,2045,8302,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,704,BAU Industry Sector Carbon Tax Rebate from Free Allocation,2305,8302,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,705,BAU Steel Carbon Tax Rebate from Output Based Allocation,2305,8532,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,706,BAU Free Allocation Rebate per Dollar of Output,2565,8302,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,707,BFASbIC BAU Free Allocation Share by Industry Category,2305,8647,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,708,BAU Steel Benchmark Allowances for Output Based Allocation,2045,8532,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,709,BAU Steel Taxed CO2 for Output Based Allocation,2175,8417,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,710,BCTR BAU Carbon Tax Rate,2435,8417,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,711,BFoICStCT BAU Fraction of Industry Category Subject to Carbon Tax,2045,8647,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,712,BFASbIC BAU Free Allocation Share by Industry Category,2045,8187,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,713,BAU Industry Emissions Eligible for General Free Allocation,1915,8417,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,714,BCTR BAU Carbon Tax Rate,1785,8187,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,715,BFoICStCT BAU Fraction of Industry Category Subject to Carbon Tax,2305,8187,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,716,FABaSoSYI Free Allocation Benchmark as Share of Start Year Intensity,1525,8302,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,717,Start Year Emissions Eligible for General Free Allocation per Unit Output,1655,8417,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,718,BAU Last Year Output by ISIC Code,1785,8532,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,719,BAU Cement Carbon Tax Rebate from Output Based Allocation,2565,8187,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,720,BAU Last Year Output by ISIC Code,2565,8474,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,721,702,703,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,722,703,704,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,723,704,705,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,724,706,705,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,725,705,707,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,726,708,706,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,727,709,706,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,728,710,706,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,729,711,706,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,730,712,706,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,731,713,704,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,732,714,704,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,733,715,704,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,734,716,704,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,735,717,703,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,736,718,703,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,737,719,703,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,738,720,705,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,739,721,707,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,740,0,3235,8053,365,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+1,723,705,704,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,724,704,706,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,725,707,705,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,726,708,705,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,727,709,705,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,728,710,705,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,729,711,705,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,730,712,703,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,731,713,703,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,732,714,703,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,733,715,703,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,734,716,702,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,735,717,702,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,736,718,702,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,737,719,704,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,738,720,706,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,739,0,3235,8053,365,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 BAU Deducting Free Permits from the Border Charge
-10,741,BAU Module Free Allocation Benchmark Allowances,3235,8410,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,742,BAU Free Allocation per Dollar of Domestic Output,3495,8295,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,743,BAU Steel Benchmark Allowances for Output Based Allocation,3235,8559,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,744,BFASbIC BAU Free Allocation Share by Industry Category,3495,8180,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,745,FABaSoSYI Free Allocation Benchmark as Share of Start Year Intensity,3495,8410,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,746,Start Year Emissions Eligible for General Free Allocation per Unit Output,3235,8295,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,747,BAU Last Year Output by ISIC Code,3235,8180,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,748,CABI Cement Allocation Benchmark Intensity,2975,8410,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,749,BAU Clinker Production by Pathway,2975,8295,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,750,SABI Steel Allocation Benchmark Intensity,3235,8674,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,751,BAU Steel Production by Pathway,2975,8559,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-1,752,743,741,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,753,741,742,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,754,744,742,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,755,745,742,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,756,746,742,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,757,747,742,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,758,748,741,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,759,749,741,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,760,750,743,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,761,751,743,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,762,BAU Free Allocation Rebate per Dollar of Output,1660,2450,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,763,762,558,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-10,764,BAU Free Allocation per Dollar of Domestic Output,1910,2565,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,765,764,563,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-10,766,Grams Pollutant per Gram CO2e Unit Converter,758,8762,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,767,766,653,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,768,Grams Pollutant per Gram CO2e Unit Converter,1148,8521,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,769,768,654,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,770,One Year,12069,5273,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,771,770,491,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,772,One Year,1021,8601,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,773,772,652,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,774,One Year,3096,8481,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,775,774,741,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,776,One Year,2468,8544,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,777,776,706,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,740,BAU Module Free Allocation Benchmark Allowances,3235,8410,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,741,BAU Free Allocation per Dollar of Domestic Output,3495,8295,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,742,BAU Steel Benchmark Allowances for Output Based Allocation,3235,8559,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,743,BFASbIC BAU Free Allocation Share by Industry Category,3495,8180,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,744,FABaSoSYI Free Allocation Benchmark as Share of Start Year Intensity,3495,8410,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,745,Start Year Emissions Eligible for General Free Allocation per Unit Output,3235,8295,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,746,BAU Last Year Output by ISIC Code,3235,8180,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,747,CABI Cement Allocation Benchmark Intensity,2975,8410,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,748,BAU Clinker Production by Pathway,2975,8295,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,749,SABI Steel Allocation Benchmark Intensity,3235,8674,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,750,BAU Steel Production by Pathway,2975,8559,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+1,751,742,740,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,752,740,741,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,753,743,741,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,754,744,741,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,755,745,741,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,756,746,741,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,757,747,740,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,758,748,740,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,759,749,742,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,760,750,742,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,761,BAU Free Allocation Rebate per Dollar of Output,1660,2450,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,762,761,558,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,763,BAU Free Allocation per Dollar of Domestic Output,1910,2565,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,764,763,563,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,765,BAU Industrial Natural Gas Use before Free Gas,11970,5624,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,766,765,492,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,767,BAU Byproduct Fuel Sold,5900,2594,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,768,767,620,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,769,Share of Unused Byproduct Fuel Sold,6910,2479,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,770,769,617,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+12,771,0,8141,2249,1041,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+BAU Selling Surplus By-product Gas
+10,772,BAU Industrial Natural Gas Use before Free Gas,7491,2513,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,773,BAU Surplus Off Gas by Industry,7855,2513,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,774,BAU Surplus Off Gas Methane Sold by Industry,8401,2513,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,775,BAU Unused Byproduct Fuel,7907,2766,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,776,BAU Byproduct Fuel Sold,8401,2766,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,777,BAU Surplus Byproduct Gas Sold by Industry,8765,2639,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,778,BAU Total Surplus Byproduct Gas Sold,9077,2639,75,19,8,3,0,4,0,0,0,0,-1--1--1,255-192-128,|||0-0-0,0,0,0,0,0,0
+10,779,BAU Byproduct Fuel Available to Industry,7621,2708,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,780,BAU Industrial Fuel Use for Energy Purposes,7621,2823,75,26,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,781,SoSBGS Share of Surplus Byproduct Gas Sold,8401,2375,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,782,Off Gas Methane Energy Share,8115,2375,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,783,BAU Industrial Equipment Energy Use by Fuel Type and Process,7205,2513,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,784,BAU Chemicals Natural Gas Displaced by Freed Off Gas by Industry,7855,2628,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,785,Share of Unused Byproduct Fuel Sold,8401,2892,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,786,772,773,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,787,773,774,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,788,775,776,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,789,774,777,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,790,776,777,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,791,777,778,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,792,779,775,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,793,780,775,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,794,781,774,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,795,782,774,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,796,783,772,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,797,784,773,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,798,785,776,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,799,Grams Pollutant per Gram CO2e Unit Converter,758,8762,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,800,Grams Pollutant per Gram CO2e Unit Converter,1148,8521,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,801,One Year,12069,5273,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,802,One Year,1021,8601,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,803,One Year,3096,8481,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,804,One Year,2468,8544,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,805,799,652,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,806,800,653,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,807,801,491,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,808,802,651,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,809,803,740,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,810,804,705,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Industry - Cash Flow
@@ -112139,267 +112452,289 @@ Border charge and tariff receipts and payments; foreign charges on exports
 1,1235,1234,1229,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,1236,Change in Foreign Border Charges Paid on Exports,7300,5511,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,1237,1236,1229,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1238,Byproduct Fuel Used by Industry,7600,4090,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1238,Flared Byproduct Fuel,7600,4215,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,1239,1238,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1240,Flared Byproduct Fuel,7600,4215,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1241,1240,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1242,Byproduct Fuel Used by Industry,8570,4090,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1240,Byproduct Fuel Used by Industry,8570,4090,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1241,1240,10,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1242,Flared Byproduct Fuel,8570,4215,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,1243,1242,10,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1244,Flared Byproduct Fuel,8570,4215,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1245,1244,10,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1246,BAU Byproduct Fuel Used by Industry,7600,4580,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1244,BAU Byproduct Fuel Used by Industry,7600,4580,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1245,1244,5,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1246,BAU Flared Byproduct Fuel,7600,4700,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,1247,1246,5,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1248,BAU Flared Byproduct Fuel,7600,4700,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1249,1248,5,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1250,BAU Byproduct Fuel Used by Industry,8570,4580,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1248,BAU Byproduct Fuel Used by Industry,8570,4580,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1249,1248,9,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1250,BAU Flared Byproduct Fuel,8570,4700,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,1251,1250,9,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1252,BAU Flared Byproduct Fuel,8570,4700,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1253,1252,9,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1254,Industrial Feedstock Outside the National Biomass Market,7600,4330,75,30,8,2,0,5,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,1252,Industrial Feedstock Outside the National Biomass Market,7600,4330,75,30,8,2,0,5,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+1,1253,1252,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1254,Biomass Supply Curve Price Increase,7640,4470,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,1255,1254,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1256,Biomass Supply Curve Price Increase,7640,4470,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1257,1256,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1258,20,22,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,1259,0,15170,6170,820,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+1,1256,20,22,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,1257,0,15170,6170,820,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Splitting New Equipment Spending into Equipment and Installation
-10,1260,IECCpUAEU Installation Share of Industrial Equipment Capital Cost,14455,6603,75,41,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,1261,New Industrial Fuel Equipment Purchase Cost,14793,6419,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1262,BAU New Industrial Fuel Equipment Purchase Cost,14793,6539,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1263,New Industrial Fuel Equipment Installation Cost,14793,6666,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1264,BAU New Industrial Fuel Equipment Installation Cost,14793,6787,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1265,Change in Industrial Fuel Equipment Purchase Spending,15209,6476,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1266,Change in Industrial Fuel Equipment Installation Spending,15209,6729,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1267,SoCaOMSbRIC Share of Capital and OM Spending by Recipient ISIC Code,15417,6465,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,1268,SoCaOMSbRIC Share of Industrial Fuel Equipment Purchase Spending by Recipient ISIC Code,15625,6465,75,41,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,1269,SoCaOMSbRIC Share of Industrial Fuel Equipment Installation Spending by Recipient ISIC Code,15885,6488,75,48,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,1270,Industry Sector Change in Capital and OM Spending by Recipient ISIC Code,15625,6603,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1271,New Industrial Equipment Potential Energy Use by Fuel Type and Process,14637,6304,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1272,Industrial Equipment Capital Cost per Unit Energy Before Clean Heat Subsidy,14949,6304,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1273,BAU New Industrial Equipment Energy Use by Fuel Type and Process,14625,6419,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1274,BAU Industrial Equipment Capital Cost per Unit Energy Before Subsidy,15015,6554,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1275,New Industrial Equipment Potential Energy Use by Fuel Type and Process,14625,6770,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1276,Industrial Equipment Capital Cost per Unit Energy Before Clean Heat Subsidy,15015,6635,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1277,BAU New Industrial Equipment Energy Use by Fuel Type and Process,14637,6902,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1278,BAU Industrial Equipment Capital Cost per Unit Energy Before Subsidy,14949,6902,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1279,Industry Sector Change in Capital and OM Spending,15625,6741,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1280,1260,1261,1,0,0,0,0,128,0,-1--1--1,,1|(14640,6541)|
-1,1281,1260,1262,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1282,1260,1263,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1283,1260,1264,1,0,0,0,0,128,0,-1--1--1,,1|(14640,6664)|
-1,1284,1261,1265,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1285,1262,1265,1,0,0,0,0,128,0,-1--1--1,,1|(14995,6473)|
-1,1286,1263,1266,1,0,0,0,0,128,0,-1--1--1,,1|(14995,6732)|
-1,1287,1264,1266,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1288,1265,1270,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1289,1266,1270,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1290,1267,1270,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1291,1268,1270,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1292,1271,1261,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1293,1272,1261,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1294,1273,1262,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1295,1274,1262,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1296,1275,1263,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1297,1276,1263,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1298,1277,1264,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1299,1278,1264,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1300,1279,1270,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1301,1269,1270,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,1302,0,7460,8510,600,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
+10,1258,IECCpUAEU Installation Share of Industrial Equipment Capital Cost,14455,6603,75,41,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1259,New Industrial Fuel Equipment Purchase Cost,14793,6419,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1260,BAU New Industrial Fuel Equipment Purchase Cost,14793,6539,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1261,New Industrial Fuel Equipment Installation Cost,14793,6666,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1262,BAU New Industrial Fuel Equipment Installation Cost,14793,6787,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1263,Change in Industrial Fuel Equipment Purchase Spending,15209,6476,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1264,Change in Industrial Fuel Equipment Installation Spending,15209,6729,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1265,SoCaOMSbRIC Share of Capital and OM Spending by Recipient ISIC Code,15417,6465,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1266,SoCaOMSbRIC Share of Industrial Fuel Equipment Purchase Spending by Recipient ISIC Code,15625,6465,75,41,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1267,SoCaOMSbRIC Share of Industrial Fuel Equipment Installation Spending by Recipient ISIC Code,15885,6488,75,48,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1268,Industry Sector Change in Capital and OM Spending by Recipient ISIC Code,15625,6603,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1269,New Industrial Equipment Potential Energy Use by Fuel Type and Process,14637,6304,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1270,Industrial Equipment Capital Cost per Unit Energy Before Clean Heat Subsidy,14949,6304,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1271,BAU New Industrial Equipment Energy Use by Fuel Type and Process,14625,6419,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1272,BAU Industrial Equipment Capital Cost per Unit Energy Before Subsidy,15015,6554,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1273,New Industrial Equipment Potential Energy Use by Fuel Type and Process,14625,6770,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1274,Industrial Equipment Capital Cost per Unit Energy Before Clean Heat Subsidy,15015,6635,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1275,BAU New Industrial Equipment Energy Use by Fuel Type and Process,14637,6902,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1276,BAU Industrial Equipment Capital Cost per Unit Energy Before Subsidy,14949,6902,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1277,Industry Sector Change in Capital and OM Spending,15625,6741,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1278,1258,1259,1,0,0,0,0,128,0,-1--1--1,,1|(14640,6541)|
+1,1279,1258,1260,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1280,1258,1261,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1281,1258,1262,1,0,0,0,0,128,0,-1--1--1,,1|(14640,6664)|
+1,1282,1259,1263,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1283,1260,1263,1,0,0,0,0,128,0,-1--1--1,,1|(14995,6473)|
+1,1284,1261,1264,1,0,0,0,0,128,0,-1--1--1,,1|(14995,6732)|
+1,1285,1262,1264,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1286,1263,1268,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1287,1264,1268,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1288,1265,1268,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1289,1266,1268,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1290,1269,1259,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1291,1270,1259,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1292,1271,1260,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1293,1272,1260,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1294,1273,1261,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1295,1274,1261,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1296,1275,1262,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1297,1276,1262,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1298,1277,1268,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1299,1267,1268,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,1300,0,7460,8510,600,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
 Industrial Electricity Price Reduction
-12,1303,0,7460,8660,235,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+12,1301,0,7460,8660,235,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Reducing the Electricity Price for Chosen Industries
-10,1304,Industrial Electricity Price Reduction Amount per Unit Energy,7590,8897,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1305,This Year Pretax Electricity Price by Customer Group,7590,8787,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,1306,Percent Reduction in Industrial Electricity Price by Industry This Year,7590,9007,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,1307,Fuel Tax or Subsidy by Sector,7330,8897,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1308,BAU Clean Industrial Heat Production Subsidy Rate by Equipment Vintage,13193,4438,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1309,BAU Clean Industrial Heat Subsidy Rate by Fuel Type,11178,4411,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1310,Industry Eligibility for Clean Heat Credits,11903,3812,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1311,Chemicals Abatement Payments Paid by Industry,8540,7209,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1312,Chemicals Intensity Standard Price by Industry,9574,4060,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1313,Chemicals Intensity Standard Price by Industry,11587,4300,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1314,1305,1304,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1315,1306,1304,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1316,1307,1304,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1302,Industrial Electricity Price Reduction Amount per Unit Energy,7590,8897,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1303,This Year Pretax Electricity Price by Customer Group,7590,8787,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,1304,Percent Reduction in Industrial Electricity Price by Industry This Year,7590,9007,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,1305,Fuel Tax or Subsidy by Sector,7330,8897,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1306,BAU Clean Industrial Heat Production Subsidy Rate by Equipment Vintage,13193,4438,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1307,BAU Clean Industrial Heat Subsidy Rate by Fuel Type,11178,4411,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1308,Industry Eligibility for Clean Heat Credits,11903,3812,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1309,Chemicals Abatement Payments Paid by Industry,8540,7209,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1310,Chemicals Intensity Standard Price by Industry,9574,4060,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1311,Chemicals Intensity Standard Price by Industry,11587,4300,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1312,1303,1302,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1313,1304,1302,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1314,1305,1302,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1315,1306,336,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1316,1307,336,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,1317,1308,336,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1318,1309,336,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1319,1310,336,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1320,1311,339,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1321,1312,151,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1322,1313,500,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1323,Chemicals Abatement Capital Cost by Industry and Process,11850,2920,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1324,Chemicals Abatement Capital Cost by Industry and Process,13045,3212,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1325,Chemicals Abatement Capital Cost by Industry and Process,10570,2951,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1326,BAU Chemicals Abatement Capital Cost by Industry and Process,11575,3346,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1327,BAU Chemicals Abatement Capital Cost by Industry and Process,12650,3870,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1328,1324,446,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1329,1325,798,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1330,1326,329,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1331,1327,465,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1332,1323,330,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1333,Change in Chemicals Recycled Feedstock Purchase Spending,11088,6497,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1334,1333,101,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1335,Change in Chemicals Recycled Feedstock Purchase Spending,15790,6603,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1336,1335,1270,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1337,Recycled Feedstock Purchase Share by Recipient ISIC Code,15790,6683,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-1,1338,1337,1270,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1339,Industrial Feedstock Price Ratio,7340,4139,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1340,CFPR Chemicals Feedstock Price Ratio,7340,4058,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1341,Change in Industrial Feedstock Use due to Chemicals Levers,7210,4220,75,25,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1342,1340,1339,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1343,1339,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1344,1341,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1345,Change in Chemicals Bio Feedstock Operating Cost,11190,6580,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1346,Chemicals Feedstock Option Running Cost by Industry,11650,5340,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1347,1345,101,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1348,1346,833,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1349,BAU Change in Industrial Feedstock Use due to Chemicals Levers,7660,4020,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1350,1349,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1351,Change in Industrial CHP Standby Charges by Fuel,7915,4260,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1352,1351,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,1353,0,8955,9511,2095,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
+1,1318,1309,339,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1319,1310,151,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1320,1311,500,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1321,Chemicals Abatement Capital Cost by Industry and Process,11850,2920,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1322,Chemicals Abatement Capital Cost by Industry and Process,13045,3212,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1323,Chemicals Abatement Capital Cost by Industry and Process,10570,2951,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1324,BAU Chemicals Abatement Capital Cost by Industry and Process,11575,3346,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1325,BAU Chemicals Abatement Capital Cost by Industry and Process,12650,3870,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1326,1322,446,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1327,1323,798,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1328,1324,329,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1329,1325,465,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1330,1321,330,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1331,Change in Chemicals Recycled Feedstock Purchase Spending,11088,6497,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1332,1331,101,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1333,Change in Chemicals Recycled Feedstock Purchase Spending,15790,6603,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1334,1333,1268,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1335,Recycled Feedstock Purchase Share by Recipient ISIC Code,15790,6683,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+1,1336,1335,1268,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1337,Industrial Feedstock Price Ratio,7340,4139,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1338,CFPR Chemicals Feedstock Price Ratio,7340,4058,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1339,Change in Industrial Feedstock Use due to Chemicals Levers,7210,4220,75,25,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1340,1338,1337,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1341,1337,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1342,1339,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1343,Change in Chemicals Bio Feedstock Operating Cost,11190,6580,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1344,Chemicals Feedstock Option Running Cost by Industry,11650,5340,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1345,1343,101,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1346,1344,833,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1347,Change in Industrial CHP Standby Charges by Fuel,7915,4260,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1348,1347,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,1349,0,8955,9511,2095,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
 Remanufacturing
-12,1354,0,7615,9661,755,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+12,1350,0,7615,9661,755,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Shifting Purchases from New to Remanufactured Products
-10,1355,Remanufactured Share of Purchases by Purchasing Entity,7225,10132,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1356,BAU Domestic Purchases of Nonenergy Products by Entity,7485,10017,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1357,Remanufactured Products Sold at New Product Value,7485,10132,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1358,New Product Purchases Displaced by Remanufacturing,7745,10132,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1359,Remanufactured Product Purchases,7745,10247,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1360,Total New Product Purchases Displaced by Remanufacturing,8005,10132,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1361,Domestic Share of BAU Domestic Purchases of Nonenergy Products,8005,10247,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1362,Change in Imports of Nonenergy Products due to Remanufacturing,8265,10247,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1363,RTPbIC Remanufacturing Technical Potential by Industry Category,7225,10017,75,33,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,1364,RDR Remanufacturing Displacement Ratio,7745,10017,75,19,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,1365,RPDbIC Remanufactured Product Price Discount by Industry Category,7485,10247,75,33,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,1366,BAU Output by ISIC Code by Year,7485,9902,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,1367,BESoP BAU Export Share of Production,7225,9902,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,1368,BAU Imported Output by ISIC Code,7745,9902,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1369,FoGPbEaIC Fraction of Goods Purchased by Entity,7225,9787,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,1370,BAU Output by ISIC Code by Year,8005,10362,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,1371,BESoP BAU Export Share of Production,8265,10477,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,1372,BAU Imported Output by ISIC Code,8265,10362,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1373,Share of Remanufacturing Potential Achieved This Year,7225,10247,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1374,Share of Remanufacturing Potential Achieved in Government Purchases This Year,6965,10132,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1375,1363,1355,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1376,1355,1357,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1377,1356,1357,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1378,1364,1358,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1379,1357,1358,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1380,1365,1359,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1381,1357,1359,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1382,1358,1360,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1383,1360,1362,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1384,1361,1362,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1385,1366,1356,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1386,1367,1356,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1387,1368,1356,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1388,1369,1356,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1389,1370,1361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1390,1371,1361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1391,1372,1361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1392,1373,1355,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1393,1374,1355,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,1394,0,9215,9661,625,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,1351,Remanufactured Share of Purchases by Purchasing Entity,7225,10132,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1352,BAU Domestic Purchases of Nonenergy Products by Entity,7485,10017,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1353,Remanufactured Products Sold at New Product Value,7485,10132,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1354,New Product Purchases Displaced by Remanufacturing,7745,10132,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1355,Remanufactured Product Purchases,7745,10247,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1356,Total New Product Purchases Displaced by Remanufacturing,8005,10132,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1357,Domestic Share of BAU Domestic Purchases of Nonenergy Products,8005,10247,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1358,Change in Imports of Nonenergy Products due to Remanufacturing,8265,10247,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1359,RTPbIC Remanufacturing Technical Potential by Industry Category,7225,10017,75,33,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1360,RDR Remanufacturing Displacement Ratio,7745,10017,75,19,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1361,RPDbIC Remanufactured Product Price Discount by Industry Category,7485,10247,75,33,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1362,BAU Output by ISIC Code by Year,7485,9902,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,1363,BESoP BAU Export Share of Production,7225,9902,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1364,BAU Imported Output by ISIC Code,7745,9902,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1365,FoGPbEaIC Fraction of Goods Purchased by Entity,7225,9787,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1366,BAU Output by ISIC Code by Year,8005,10362,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,1367,BESoP BAU Export Share of Production,8265,10477,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1368,BAU Imported Output by ISIC Code,8265,10362,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1369,Share of Remanufacturing Potential Achieved This Year,7225,10247,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1370,Share of Remanufacturing Potential Achieved in Government Purchases This Year,6965,10132,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1371,1359,1351,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1372,1351,1353,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1373,1352,1353,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1374,1360,1354,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1375,1353,1354,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1376,1361,1355,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1377,1353,1355,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1378,1354,1356,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1379,1356,1358,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1380,1357,1358,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1381,1362,1352,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1382,1363,1352,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1383,1364,1352,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1384,1365,1352,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1385,1366,1357,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1386,1367,1357,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1387,1368,1357,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1388,1369,1351,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1389,1370,1351,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,1390,0,9215,9661,625,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Remanufacturing Changes in Industry Revenue and Production
-10,1395,Change in Nonenergy Industry Revenue due to Remanufacturing by Purchasing Entity,8955,9902,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1396,Change in Domestic Production due to Remanufacturing,9215,9902,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1397,Percent Change in Domestic Sales due to Remanufacturing,9475,9902,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1398,Percent Change in New Product Production due to Remanufacturing,9475,10017,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1399,Remanufacturing Displaced Purchases as Share of BAU Output,8955,10017,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1400,New Product Purchases Displaced by Remanufacturing,8955,9787,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1401,Domestic Share of BAU Domestic Purchases of Nonenergy Products,8695,9902,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1402,VoSTR VAT or Sales Tax Rate,8695,9787,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,1403,Remanufactured Product Purchases,9215,9787,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1404,Total New Product Purchases Displaced by Remanufacturing,8955,10132,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1405,BAU Output by ISIC Code by Year,8695,10017,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,1406,BAU Output by ISIC Code by Year,9475,9844,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,1407,BESoP BAU Export Share of Production,9735,9787,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,1408,VoSTR VAT or Sales Tax Rate,9215,10017,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,1409,BAU Output by ISIC Code by Year,9475,10074,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-1,1410,1395,1396,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1411,1396,1397,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1391,Change in Nonenergy Industry Revenue due to Remanufacturing by Purchasing Entity,8955,9902,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1392,Change in Domestic Production due to Remanufacturing,9215,9902,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1393,Percent Change in Domestic Sales due to Remanufacturing,9475,9902,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1394,Percent Change in New Product Production due to Remanufacturing,9475,10017,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1395,Remanufacturing Displaced Purchases as Share of BAU Output,8955,10017,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1396,New Product Purchases Displaced by Remanufacturing,8955,9787,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1397,Domestic Share of BAU Domestic Purchases of Nonenergy Products,8695,9902,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1398,VoSTR VAT or Sales Tax Rate,8695,9787,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1399,Remanufactured Product Purchases,9215,9787,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1400,Total New Product Purchases Displaced by Remanufacturing,8955,10132,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1401,BAU Output by ISIC Code by Year,8695,10017,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,1402,BAU Output by ISIC Code by Year,9475,9844,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,1403,BESoP BAU Export Share of Production,9735,9787,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1404,VoSTR VAT or Sales Tax Rate,9215,10017,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1405,BAU Output by ISIC Code by Year,9475,10074,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+1,1406,1391,1392,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1407,1392,1393,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1408,1396,1391,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1409,1397,1391,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1410,1398,1391,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1411,1399,1391,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,1412,1400,1395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,1413,1401,1395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1414,1402,1395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1415,1403,1395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1416,1404,1399,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1417,1405,1399,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1418,1406,1397,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1419,1407,1397,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1420,1408,1396,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1421,1409,1398,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,1422,0,10555,9661,495,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+1,1414,1402,1393,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1415,1403,1393,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1416,1404,1392,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1417,1405,1394,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,1418,0,10555,9661,495,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Remanufacturing Savings for Business Buyers
-10,1423,Net Purchase Savings from Remanufacturing by Purchasing Entity,10425,9902,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1424,Remanufacturing Intermediate Cost Savings Share by ISIC Code,10685,9902,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1425,Direct Production Cost Savings due to Remanufacturing by Industry Category,10945,9902,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1426,New Product Purchases Displaced by Remanufacturing,10425,9787,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1427,Domestic Share of BAU Domestic Purchases of Nonenergy Products,10425,10017,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1428,VoSTR VAT or Sales Tax Rate,10165,9902,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,1429,Remanufactured Product Purchases,10295,9844,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1430,FoGPbEaIC Fraction of Goods Purchased by ISIC Code,10685,9787,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,1431,BAU Output by ISIC Code by Year,10685,10017,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-1,1432,1423,1424,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1433,1424,1425,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1434,1426,1423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1435,1427,1423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1436,1428,1423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1437,1429,1423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1438,1430,1424,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1439,1431,1424,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1440,1431,1425,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1441,Change in Domestic Production due to Remanufacturing,7360,5324,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1442,Change in Nonenergy Industry Revenue due to Remanufacturing by Purchasing Entity,8550,5278,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1443,Percent Change in Domestic Sales due to Remanufacturing,7795,5575,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1444,Remanufacturing Intermediate Cost Savings Share by ISIC Code,11655,4943,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1445,Direct Production Cost Savings due to Remanufacturing by Industry Category,9480,5652,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1446,1441,1229,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1447,1442,93,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1448,1443,63,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1449,1444,840,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1450,1445,173,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1451,Remanufactured Product Sales by Industry Category,8005,10477,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-1,1452,1359,1451,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,1453,0,7745,10640,885,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,1419,Net Purchase Savings from Remanufacturing by Purchasing Entity,10425,9902,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1420,Remanufacturing Intermediate Cost Savings Share by ISIC Code,10685,9902,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1421,Direct Production Cost Savings due to Remanufacturing by Industry Category,10945,9902,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1422,New Product Purchases Displaced by Remanufacturing,10425,9787,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1423,Domestic Share of BAU Domestic Purchases of Nonenergy Products,10425,10017,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1424,VoSTR VAT or Sales Tax Rate,10165,9902,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1425,Remanufactured Product Purchases,10295,9844,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1426,FoGPbEaIC Fraction of Goods Purchased by ISIC Code,10685,9787,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1427,BAU Output by ISIC Code by Year,10685,10017,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+1,1428,1419,1420,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1429,1420,1421,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1430,1422,1419,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1431,1423,1419,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1432,1424,1419,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1433,1425,1419,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1434,1426,1420,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1435,1427,1420,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1436,1427,1421,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1437,Change in Domestic Production due to Remanufacturing,7360,5324,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1438,Change in Nonenergy Industry Revenue due to Remanufacturing by Purchasing Entity,8550,5278,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1439,Percent Change in Domestic Sales due to Remanufacturing,7795,5575,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1440,Remanufacturing Intermediate Cost Savings Share by ISIC Code,11655,4943,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1441,Direct Production Cost Savings due to Remanufacturing by Industry Category,9480,5652,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1442,1437,1229,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1443,1438,93,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1444,1439,63,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1445,1440,840,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1446,1441,173,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1447,Remanufactured Product Sales by Industry Category,8005,10477,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+1,1448,1355,1447,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,1449,0,7745,10640,885,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Remanufacturing Cuts in Supplier Purchases
-10,1454,RMIpDoS Remanufacturing Material Inputs per Dollar of Sales,7485,10765,75,33,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,1455,BAU Domestic Content Share of Consumption by ISIC Code from Exogenous Data,8005,10765,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1456,Remanufactured Product Sales by Industry Category,7225,10880,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1457,Material Purchases Avoided by Remanufacturing by ISIC Code,7485,10880,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1458,Change in Supplier Output due to Remanufacturing by ISIC Code,8005,10880,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1459,Percent Change in Production due to Remanufacturing Supplier Savings,8265,10880,75,40,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1460,Manufactured Inputs per Dollar of Output by ISIC Code,7745,10995,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1461,TIOT Total Input Output Table,7745,11110,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,1462,BAU Output by ISIC Code by Year,8265,10995,75,30,8,2,0,19,-1,0,0,0,128-128-128,192-192-192,||I|128-128-128,0,0,0,0,0,0
-1,1463,1456,1457,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1464,1454,1457,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1465,1460,1457,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1466,1460,1458,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1467,1461,1460,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1468,1461,1458,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1469,1457,1458,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1470,1455,1458,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1471,1458,1459,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1472,1462,1459,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1473,Percent Change in Production due to Remanufacturing Supplier Savings,8330,5640,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1474,1473,63,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1475,New Product Purchases Displaced by Remanufacturing,9735,10017,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1476,Domestic Share of BAU Domestic Purchases of Nonenergy Products,9735,10132,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1477,RDR Remanufacturing Displacement Ratio,10165,10017,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,1478,1475,1398,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1479,1476,1398,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1480,1477,1423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,1481,ISoRP Imported Share of Remanufactured Purchases by Industry Category,7485,10362,75,40,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,1482,Imported Remanufactured Product Purchases,7745,10362,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1483,Imported Remanufactured Product Purchases,9215,10132,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1484,Imported Remanufactured Product Purchases,10165,10132,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1485,1481,1482,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1486,1359,1482,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1487,1482,1451,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1488,1482,1362,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1489,1483,1395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1490,1484,1423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1450,RMIpDoS Remanufacturing Material Inputs per Dollar of Sales,7485,10765,75,33,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1451,BAU Domestic Content Share of Consumption by ISIC Code from Exogenous Data,8005,10765,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1452,Remanufactured Product Sales by Industry Category,7225,10880,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1453,Material Purchases Avoided by Remanufacturing by ISIC Code,7485,10880,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1454,Change in Supplier Output due to Remanufacturing by ISIC Code,8005,10880,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1455,Percent Change in Production due to Remanufacturing Supplier Savings,8265,10880,75,40,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1456,Manufactured Inputs per Dollar of Output by ISIC Code,7745,10995,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1457,TIOT Total Input Output Table,7745,11110,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1458,BAU Output by ISIC Code by Year,8265,10995,75,30,8,2,0,19,-1,0,0,0,128-128-128,192-192-192,||I|128-128-128,0,0,0,0,0,0
+1,1459,1452,1453,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1460,1450,1453,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1461,1456,1453,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1462,1456,1454,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1463,1457,1456,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1464,1457,1454,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1465,1453,1454,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1466,1451,1454,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1467,1454,1455,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1468,1458,1455,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1469,Percent Change in Production due to Remanufacturing Supplier Savings,8330,5640,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1470,1469,63,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1471,New Product Purchases Displaced by Remanufacturing,9735,10017,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1472,Domestic Share of BAU Domestic Purchases of Nonenergy Products,9735,10132,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1473,RDR Remanufacturing Displacement Ratio,10165,10017,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,1474,1471,1394,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1475,1472,1394,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1476,1473,1419,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1477,ISoRP Imported Share of Remanufactured Purchases by Industry Category,7485,10362,75,40,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1478,Imported Remanufactured Product Purchases,7745,10362,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1479,Imported Remanufactured Product Purchases,9215,10132,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1480,Imported Remanufactured Product Purchases,10165,10132,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1481,1477,1478,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1482,1355,1478,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1483,1478,1447,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1484,1478,1358,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1485,1479,1391,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1486,1480,1419,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1487,Revenue from Surplus Byproduct Gas Sold,7260,4565,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1488,Surplus Off Gas Methane Sold by Industry,7000,4505,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1489,Byproduct Fuel Sold,7000,4625,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1490,Industrial Fuel Cost per Unit Energy,7260,4455,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1491,Industrial Fuel Total Tax or Subsidy Amount per Unit Energy,7260,4680,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1492,BAU Revenue from Surplus Byproduct Gas Sold,7915,4540,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1493,BAU Revenue from Surplus Byproduct Gas Sold,7260,4885,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1494,BAU Surplus Off Gas Methane Sold by Industry,7000,4830,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1495,BAU Byproduct Fuel Sold,7000,4945,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1496,BAU Industrial Fuel Cost per Unit Energy,7260,4785,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1497,BAU Industrial Fuel Total Tax or Subsidy Amount per Unit Energy,7260,4985,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1498,1488,1487,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,1499,1489,1487,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,1500,1490,1487,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,1501,1491,1487,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,1502,1492,5,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,1503,1494,1493,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,1504,1495,1493,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,1505,1496,1493,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,1506,1497,1493,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,1507,Byproduct Fuel Used by Industry,7525,4100,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1508,1507,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1509,BAU Change in Industrial Feedstock Use due to Chemicals Levers,7660,4020,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1510,1509,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1511,Revenue from Surplus Byproduct Gas Sold,7500,4025,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1512,1511,7,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *District Heating
@@ -116943,9 +117278,16 @@ Pricing Biomass Against Its Supply Curve
 1,1403,1404,1400,100,0,0,22,0,0,0,-1--1--1,,1|(-2506,-275)|
 11,1404,0,-2560,-275,8,8,34,3,0,0,1,0,0,0,0,0,0,0,0,0
 10,1405,Decline in Electricity Fuel Pollutant Emissions Intensity Index,-2560,-241,90,26,40,3,0,4,-1,0,0,0,-1--1--1,192-192-192,|||0-0-0,0,0,0,0,0,0
-10,1406,One BTU,4514,-436,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1407,1406,1292,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1408,1406,1297,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1406,Change in Surplus Byproduct Gas Sold Mapped to All Fuels,-1942,2652,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1407,Total Surplus Byproduct Gas Sold,-1942,2537,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,1408,BAU Total Surplus Byproduct Gas Sold,-1721,2537,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1409,1406,816,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,1410,132,1406,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,1411,1407,1406,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,1412,1408,1406,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,1413,One BTU,4514,-436,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1414,1413,1292,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1415,1413,1297,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Endogenous Learning
