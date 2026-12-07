@@ -8006,6 +8006,27 @@ BAU Domestic Jobs by Union Status[nonunion]=
 	~	jobs
 	~		|
 
+BAU Domestic Purchases of Nonenergy Products by Entity[Industry Category,Cash Flow Entity\
+		] :EXCEPT: [Industry Category,foreign entities]=
+	(
+	  BAU Output by ISIC Code by Year[Industry Category ISIC Code]
+	  * (1 - BESoP BAU Export Share of Production[Industry Category ISIC Code])
+	  + BAU Imported Output by ISIC Code[Industry Category ISIC Code]
+	)
+	* ZIDZ(
+	    FoGPbEaIC Fraction of Goods Purchased by Entity[Industry Category,Cash Flow Entity\
+		],
+	    1 - FoGPbEaIC Fraction of Goods Purchased by Entity[Industry Category,foreign entities\
+		]
+	  ) ~~|
+BAU Domestic Purchases of Nonenergy Products by Entity[Industry Category,foreign entities\
+		]=
+	0
+	~	$
+	~	Domestic buyers' purchases of domestically made and imported products, at \
+		producer prices.
+	|
+
 BAU Domestic Scrap Used by Steelmaking=
 	BAU Steel Scrap Demand - BAU Steel Scrap Imports
 	~	metric tons/Year
@@ -32402,6 +32423,13 @@ Change in Domestic Output by ISIC Code[Fossil and Energy Utility ISIC Code]=
 		these industries remain on the physical energy production basis.
 	|
 
+Change in Domestic Production due to Remanufacturing[Industry Category]=
+	SUM(Change in Nonenergy Industry Revenue due to Remanufacturing by Purchasing Entity\
+		[Industry Category,Cash Flow Entity!])
+	* (1 - VoSTR VAT or Sales Tax Rate[Industry Category ISIC Code])
+	~	$
+	~		|
+
 Change in Domestic Value Added by ISIC Code[Target ISIC Code]=
 	Direct Change in Domestic Value Added by ISIC Code[Target ISIC Code]
 	+ Indirect Change in Domestic Value Added by ISIC Code[Target ISIC Code]
@@ -33535,8 +33563,19 @@ Change in Imports of Nonenergy Products[Industry Category]=
 	Last Year Output by ISIC Code[Industry Category ISIC Code]
 	* Change in Nonenergy Industry Product Imports as Share of Domestic Production[Industry Category\
 		]
+	+ Change in Imports of Nonenergy Products due to Remanufacturing[Industry Category]
 	~	$
 	~		|
+
+Change in Imports of Nonenergy Products due to Remanufacturing[Industry Category]=
+	- Total New Product Purchases Displaced by Remanufacturing[Industry Category]
+	* (1 - Domestic Share of BAU Domestic Purchases of Nonenergy Products[Industry Category\
+		])
+	~	$
+	~	Imported new products not bought. The import savings are split across \
+		buyers in proportion to their total purchases, so procurement's small \
+		import share is credited to all buyers, not to government alone.
+	|
 
 Change in Industrial CHP Standby Charges[Industry Category]=
 	Industrial Fuel Cost per Unit Energy[Industry Category,electricity if]
@@ -33920,7 +33959,10 @@ Change in Nonenergy Industry Revenue due to Production Changes[Industry Category
 	* (
 	  (1 + Percent Change in Nonfuel Domestic Sales due to Policies[Industry Category])
 	  / (1 + Percent Change in Production due to Material Efficiency by Industry Category\
-		[Industry Category])
+		[Industry Category]
+	    + Percent Change in Domestic Sales due to Remanufacturing[Industry Category]
+	    + Percent Change in Production due to Remanufacturing Supplier Savings[Industry Category\
+		])
 	  - 1
 	)
 	* (1 + VoSTR VAT or Sales Tax Rate[Industry Category ISIC Code]) ~~|
@@ -33930,6 +33972,23 @@ Change in Nonenergy Industry Revenue due to Production Changes[energy industries
 	~	$
 	~		|
 
+Change in Nonenergy Industry Revenue due to Remanufacturing by Purchasing Entity[Industry Category\
+		,Cash Flow Entity]=
+	(
+	  Remanufactured Product Purchases[Industry Category,Cash Flow Entity]
+	  - New Product Purchases Displaced by Remanufacturing[Industry Category,Cash Flow Entity\
+		]
+	  * Domestic Share of BAU Domestic Purchases of Nonenergy Products[Industry Category]
+	)
+	* (1 + VoSTR VAT or Sales Tax Rate[Industry Category ISIC Code])
+	~	$
+	~	Including sales tax, as in Change in Nonenergy Industry Revenue due to \
+		Production Changes. Remanufactured products are sold by the industry that \
+		makes the new product, because industry classifications (ISIC, NAICS) \
+		count remanufacturing as manufacturing of that product. All of them are \
+		made domestically, including those that stand in for imports.
+	|
+
 Change in Nonenergy Industry Revenues due to Production Changes by Purchasing Entity[\
 		Industry Category,Cash Flow Entity] :EXCEPT: [Industry Category,foreign entities]=
 	Change in Nonenergy Industry Revenue due to Production Changes[Industry Category]
@@ -33938,7 +33997,9 @@ Change in Nonenergy Industry Revenues due to Production Changes by Purchasing En
 		],
 	    1 - FoGPbEaIC Fraction of Goods Purchased by Entity[Industry Category,foreign entities\
 		]
-	  ) ~~|
+	  )
+	+ Change in Nonenergy Industry Revenue due to Remanufacturing by Purchasing Entity[Industry Category\
+		,Cash Flow Entity] ~~|
 Change in Nonenergy Industry Revenues due to Production Changes by Purchasing Entity[\
 		Industry Category,foreign entities]=
 	0
@@ -34363,6 +34424,27 @@ Change in Subsidy Paid on Distributed Solar Capacity[Building Type]=
 	- BAU Subsidy Paid on Distributed Solar Capacity[Building Type]
 	~	$
 	~		|
+
+Change in Supplier Output due to Remanufacturing by ISIC Code[ISIC Code] :EXCEPT: [Manufactured Goods ISIC Code\
+		]=
+	0 ~~|
+Change in Supplier Output due to Remanufacturing by ISIC Code[Manufactured Goods ISIC Code\
+		]=
+	- SUM(
+	  Material Purchases Avoided by Remanufacturing by ISIC Code[Target ISIC Code!]
+	  * ZIDZ(
+	    TIOT Total Input Output Table[Manufactured Goods ISIC Code,Target ISIC Code!],
+	    Manufactured Inputs per Dollar of Output by ISIC Code[Target ISIC Code!]
+	  )
+	)
+	* BAU Domestic Content Share of Consumption by ISIC Code from Exogenous Data[Manufactured Goods ISIC Code\
+		]
+	~	$
+	~	The avoided purchases are split among supplier industries in proportion \
+		to what the product industry buys from each, and only the domestic share \
+		is lost by domestic suppliers. Booked like material efficiency's supplier \
+		cut (Change in Output due to Material Efficiency by ISIC Code).
+	|
 
 Change in Tax Paid on Fuel Exports[All Fuels]=
 	Change in Fuel Export Revenue[All Fuels]
@@ -38535,7 +38617,12 @@ Direct Change in Domestic Jobs after Productivity Effects by ISIC Code[ISIC Code
 Direct Change in Domestic Jobs by ISIC Code[ISIC Code] :EXCEPT:    [Fossil and Energy Utility ISIC Code\
 		]=
 	Industry Contribution to Change in Domestic Output by ISIC Code[ISIC Code]
-	* Within Industry Jobs per Unit Output[ISIC Code] ~~|
+	* Within Industry Jobs per Unit Output[ISIC Code]
+	+ Material Purchases Avoided by Remanufacturing by ISIC Code[ISIC Code]
+	* ZIDZ(
+	  Within Industry Jobs per Unit Output[ISIC Code],
+	  Within Industry Value Added per Unit Output[ISIC Code]
+	) ~~|
 Direct Change in Domestic Jobs by ISIC Code[Fossil and Energy Utility ISIC Code]=
 	Change in Fuel Production Mapped to ISIC Codes[Fossil and Energy Utility ISIC Code]
 	* Within Industry Jobs per Unit Energy Production[Fossil and Energy Utility ISIC Code\
@@ -38581,7 +38668,8 @@ Direct Change in Domestic Value Added by ISIC Code[ISIC Code] :EXCEPT:  [Fossil 
 	    + Domestic Material Efficiency Savings Passed Through by Producer ISIC Code[ISIC Code\
 		]
 	  )
-	  * Within Industry Value Added per Unit Output[ISIC Code],
+	  * Within Industry Value Added per Unit Output[ISIC Code]
+	  + Material Purchases Avoided by Remanufacturing by ISIC Code[ISIC Code],
 	
 	  QSfCF Quantization Size for Cash Flows
 	) ~~|
@@ -38650,6 +38738,8 @@ Direct Change in Expenditures by Industry Without Most Production Effects[Indust
 		]
 
 	- Direct Production Cost Savings due to Material Efficiency by Industry Category[Industry Category\
+		]
+	- Direct Production Cost Savings due to Remanufacturing by Industry Category[Industry Category\
 		]
 	~	$
 	~	Deliberate asymmetry with the unit-cost price signal (Normalized Change in \
@@ -38861,6 +38951,14 @@ Direct Production Cost Savings due to Material Efficiency by Industry Category[I
 		the same year as the supplier-side output reduction without creating a \
 		simultaneous equation loop.
 	|
+
+Direct Production Cost Savings due to Remanufacturing by Industry Category[Industry Category\
+		]=
+	Remanufacturing Intermediate Cost Savings Share by ISIC Code[Industry Category ISIC Code\
+		]
+	* BAU Output by ISIC Code by Year[Industry Category ISIC Code]
+	~	$
+	~		|
 
 Discount Factor to Levelize Capital Costs=
 	ZIDZ(1, Capital Recovery Factor for Hydrogen Producers)
@@ -39454,8 +39552,12 @@ Domestic Material Efficiency Savings Passed Through by Producer ISIC Code[ISIC C
 	0 ~~|
 Domestic Material Efficiency Savings Passed Through by Producer ISIC Code[Industry Category ISIC Code\
 		]=
-	Direct Production Cost Savings due to Material Efficiency by Industry Category[Industry Category\
+	(
+	  Direct Production Cost Savings due to Material Efficiency by Industry Category[Industry Category\
 		]
+	  + Direct Production Cost Savings due to Remanufacturing by Industry Category[Industry Category\
+		]
+	)
 	* SoCiIEPTtB Share of Change in Industry Expenses Passed Through to Buyers[Industry Category\
 		]
 	* Domestic Content Share of Consumption by ISIC Code[Industry Category ISIC Code]
@@ -39516,6 +39618,7 @@ Domestic Production and Export Revenue Change by ISIC Code[Industry Category ISI
 		]=
 	Change in Nonenergy Industry Revenue due to Production Changes[Industry Category]
 	* (1 - VoSTR VAT or Sales Tax Rate[Industry Category ISIC Code])
+	+ Change in Domestic Production due to Remanufacturing[Industry Category]
 	+ Change in Exports of Nonenergy Products[Industry Category]
 	- Change in Foreign Border Charges Paid on Exports[Industry Category]
 	~	$
@@ -39539,13 +39642,26 @@ Domestic Production Multiplier from Buy In Region by Industry Category[Industry 
 
 Domestic Scrap Supply for Steel at Base Price after Policy=
 	DSSfSaBP Domestic Scrap Supply for Steel at Base Price
-	* (1 + Perc Change in Steel Scrap Supply This Year)
+	* MAX(0, 1 + Perc Change in Steel Scrap Supply This Year
+	  + Perc Change in Steel Scrap Supply due to Remanufacturing)
 	~	metric tons/Year
 	~		|
 
 Domestic Scrap Used by Steelmaking=
 	Steel Scrap Demand - Steel Scrap Imports
 	~	metric tons/Year
+	~		|
+
+Domestic Share of BAU Domestic Purchases of Nonenergy Products[Industry Category]=
+	ZIDZ(
+	  BAU Output by ISIC Code by Year[Industry Category ISIC Code]
+	  * (1 - BESoP BAU Export Share of Production[Industry Category ISIC Code]),
+
+	  BAU Output by ISIC Code by Year[Industry Category ISIC Code]
+	  * (1 - BESoP BAU Export Share of Production[Industry Category ISIC Code])
+	  + BAU Imported Output by ISIC Code[Industry Category ISIC Code]
+	)
+	~	Dmnl
 	~		|
 
 Domestic Value Added by Industry per Unit Energy Production by Industry Excluding Direct Impacts\
@@ -52718,6 +52834,7 @@ Industry Contribution to Change in Domestic Output by ISIC Code[ISIC Code]=
 		[ISIC Code]
 	+ BAU Imported Output Shifted to In Region Suppliers by ISIC Code[ISIC Code]
 	+ Change in Output due to Material Efficiency by ISIC Code[ISIC Code]
+	+ Change in Supplier Output due to Remanufacturing by ISIC Code[ISIC Code]
 	~	$
 	~		|
 
@@ -56447,6 +56564,22 @@ Mandated Share of New Steel Capacity by Pathway[Steel Production Pathway]=
 	~	Dmnl
 	~		|
 
+Manufactured Goods ISIC Code:
+	ISIC 10T12, ISIC 13T15, ISIC 16, ISIC 17T18, ISIC 20, ISIC 21, ISIC 22, ISIC 231, ISIC 239\
+		, ISIC 241, ISIC 242, ISIC 25, ISIC 26, ISIC 27, ISIC 28, ISIC 29, ISIC 301, ISIC 302T309\
+		, ISIC 31T33
+	~
+	~	Manufacturing industries except refined petroleum: the makers of the parts \
+		and materials that remanufacturing mostly avoids buying.
+	|
+
+Manufactured Inputs per Dollar of Output by ISIC Code[ISIC Code]=
+	SUM(TIOT Total Input Output Table[Manufactured Goods ISIC Code!,ISIC Code])
+	~	Dmnl
+	~	Manufactured goods, domestic and imported, that each industry buys per \
+		dollar of its output.
+	|
+
 Manufacturing and Construction ISIC Code:
 	ISIC 10T12,	{Food products, beverages and tobacco}
 	ISIC 13T15,	{Textiles, wearing apparel, leather and related products}
@@ -56690,12 +56823,34 @@ Material Efficiency Price Index by ISIC Code[ISIC Code] :EXCEPT: [Industry Categ
 	1 ~~|
 Material Efficiency Price Index by ISIC Code[Industry Category ISIC Code]=
 	1
-	- Material Efficiency Intermediate Cost Savings Share by ISIC Code[Industry Category ISIC Code\
+	- (
+	    Material Efficiency Intermediate Cost Savings Share by ISIC Code[Industry Category ISIC Code\
 		]
+	    + Remanufacturing Intermediate Cost Savings Share by ISIC Code[Industry Category ISIC Code\
+		]
+	  )
 	  * SoCiIEPTtB Share of Change in Industry Expenses Passed Through to Buyers[Industry Category\
 		]
 	~	Dmnl
 	~		|
+
+Material Purchases Avoided by Remanufacturing by ISIC Code[ISIC Code] :EXCEPT: [Industry Category ISIC Code\
+		]=
+	0 ~~|
+Material Purchases Avoided by Remanufacturing by ISIC Code[Industry Category ISIC Code\
+		]=
+	Remanufactured Product Sales by Industry Category[Industry Category]
+	* MAX(
+	  0,
+	  Manufactured Inputs per Dollar of Output by ISIC Code[Industry Category ISIC Code]
+	  - RMIpDoS Remanufacturing Material Inputs per Dollar of Sales[Industry Category]
+	)
+	~	$
+	~	Parts and materials that making the remanufactured products new would have \
+		needed but remanufacturing does not buy. The money goes to the \
+		remanufacturer's labor and margin instead, so it is added to the \
+		industry's value added.
+	|
 
 Max Achievable Annual CES this Year=
 	SUM(
@@ -57442,7 +57597,8 @@ Maximum Daily Quantity of Electricity Reduced by Demand Response Programs for Ne
 
 Maximum Domestic Scrap Supply for Steel after Policy=
 	MDSSfS Maximum Domestic Scrap Supply for Steel
-	* (1 + Perc Change in Steel Scrap Supply This Year)
+	* MAX(0, 1 + Perc Change in Steel Scrap Supply This Year
+	  + Perc Change in Steel Scrap Supply due to Remanufacturing)
 	~	metric tons/Year
 	~		|
 
@@ -59907,6 +60063,23 @@ net peak winter day electricity timeslice:
 	~	
 	~		|
 
+Net Purchase Savings from Remanufacturing by Purchasing Entity[Industry Category,Cash Flow Entity\
+		]=
+	New Product Purchases Displaced by Remanufacturing[Industry Category,Cash Flow Entity\
+		]
+	* (
+	    Domestic Share of BAU Domestic Purchases of Nonenergy Products[Industry Category]
+	    * (1 + VoSTR VAT or Sales Tax Rate[Industry Category ISIC Code])
+	    + 1 - Domestic Share of BAU Domestic Purchases of Nonenergy Products[Industry Category\
+		]
+	  )
+	- RDR Remanufacturing Displacement Ratio
+	  * Remanufactured Product Purchases[Industry Category,Cash Flow Entity]
+	  * (1 + VoSTR VAT or Sales Tax Rate[Industry Category ISIC Code])
+	~	$
+	~	Savings on the remanufactured products that stand in for new ones. When 		the displacement ratio is below 1, the extra remanufactured products bought 		are added consumption, not a higher cost of what buyers produce, so they 		are left out here (they still count as spending in the cash flows).
+	|
+
 New and Retrofit Generation Capacity[Electricity Source]=
 	New Generation Capacity Excluding Retrofit Capacity[Electricity Source]
 	+ Retrofit Capacity after Quantization[Electricity Source]
@@ -61074,6 +61247,13 @@ New Process Efficiency Measure Deployment This Year[Industry Category,Process Ef
 		are capped at the potential remaining after BAU-case deployment (no cap in \
 		the US, where that share is zero).
 	|
+
+New Product Purchases Displaced by Remanufacturing[Industry Category,Cash Flow Entity]=
+	RDR Remanufacturing Displacement Ratio
+	* Remanufactured Products Sold at New Product Value[Industry Category,Cash Flow Entity\
+		]
+	~	$
+	~		|
 
 New Qualifying Financed Industrial Capital Expenditures[Industry Category]=
 	SUM(
@@ -67217,6 +67397,14 @@ Perc Change in Steel Scrap Supply=
 		have their own lever.
 	|
 
+Perc Change in Steel Scrap Supply due to Remanufacturing=
+	- ZIDZ(
+	    Steel Scrap Supply Lost to Remanufacturing,
+	    DSSfSaBP Domestic Scrap Supply for Steel at Base Price
+	  )
+	~	Dmnl
+	~		|
+
 Perc Change in Steel Scrap Supply This Year=
 	Perc Change in Steel Scrap Supply
 	* Selected Policy Implementation Schedule[indst steel scrap supply X]
@@ -67781,6 +67969,8 @@ Percent Change in Cement Consumption due to Policies=
 	* (1 - Percent Reduction in Nonenergy Nonagriculture Industry Product Demand This Year\
 		[cement and other nonmetallic minerals 239]
 	   + Percent Change in Production due to Material Efficiency by Industry Category[cement and other nonmetallic minerals 239\
+		]
+	   + Percent Change in Production due to Remanufacturing Supplier Savings[cement and other nonmetallic minerals 239\
 		])
 	- 1
 	~	Dmnl
@@ -67971,6 +68161,18 @@ Percent Change in Domestic Plus Exported Natural Gas Demand=
 	~	Dmnl
 	~		|
 
+Percent Change in Domestic Sales due to Remanufacturing[Industry Category]=
+	ZIDZ(
+	  Change in Domestic Production due to Remanufacturing[Industry Category],
+	  BAU Output by ISIC Code by Year[Industry Category ISIC Code]
+	  * (1 - BESoP BAU Export Share of Production[Industry Category ISIC Code])
+	)
+	~	Dmnl
+	~	A share of domestic sales, not of total output, because Percent Change in \
+		Nonfuel Production due to Policies scales domestic sales by (1 - export \
+		share).
+	|
+
 Percent Change in Domestically Produced Energy by Producing ISIC Code Relative to Initial Time\
 		[ISIC Code]=
 	ZIDZ(
@@ -68129,6 +68331,19 @@ Percent Change in Labor Force due to Pay Response=
 	~	Dmnl
 	~		|
 
+Percent Change in New Product Production due to Remanufacturing[Industry Category]=
+	ZIDZ(
+	  - SUM(New Product Purchases Displaced by Remanufacturing[Industry Category,Cash Flow Entity!])
+	  * Domestic Share of BAU Domestic Purchases of Nonenergy Products[Industry Category],
+	  BAU Output by ISIC Code by Year[Industry Category ISIC Code]
+	)
+	~	Dmnl
+	~	The drop in domestic production of new products. Remanufactured products \
+		are left out because they reuse the materials of the old product, so \
+		this share, not the net change in the industry's output, drives the cut \
+		in steel use.
+	|
+
 Percent Change in Nonenergy Industry Domestic Production due to Change in Passthrough Expenses\
 		[Industry Category]=
 	-Percent of Purchases of Domestically Produced Goods Shifted to Purchases of Imports\
@@ -68180,6 +68395,13 @@ Percent Change in Nonfuel Domestic Sales due to Policies[Industry Category] :EXC
 	+ Percent Change in Production due to Material Efficiency by Industry Category[Industry Category\
 		]
 	  * (1 + Percent Change in Production after Macroeconomic Feedbacks[Industry Category\
+		])
+	+ Percent Change in Domestic Sales due to Remanufacturing[Industry Category]
+	  * (1 + Percent Change in Production after Macroeconomic Feedbacks[Industry Category\
+		])
+	+ Percent Change in Production due to Remanufacturing Supplier Savings[Industry Category\
+		]
+	  * (1 + Percent Change in Production after Macroeconomic Feedbacks[Industry Category\
 		]) ~~|
 Percent Change in Nonfuel Domestic Sales due to Policies[energy industries within industry category\
 		]=
@@ -68190,6 +68412,10 @@ Percent Change in Nonfuel Domestic Sales due to Policies[agriculture and forestr
 		]
 	+ Percent Change in Agriculture Industry Production due to Nonanimal Product Shifting
 	+ Percent Change in Production due to Material Efficiency by Industry Category[agriculture and forestry 01T03\
+		]
+	  * (1 + Percent Change in Production after Macroeconomic Feedbacks[agriculture and forestry 01T03\
+		])
+	+ Percent Change in Domestic Sales due to Remanufacturing[agriculture and forestry 01T03\
 		]
 	  * (1 + Percent Change in Production after Macroeconomic Feedbacks[agriculture and forestry 01T03\
 		])
@@ -68309,6 +68535,20 @@ Percent Change in Production due to Policies[energy pipelines and gas processing
 		steel 241 follows the steel module's physical production (end-use demand, \
 		price response, imports), so its unit costs, non-CO2 process emissions and \
 		output in the economic accounts use the same tonnage.
+	|
+
+Percent Change in Production due to Remanufacturing Supplier Savings[Industry Category\
+		]=
+	ZIDZ(
+	  Change in Supplier Output due to Remanufacturing by ISIC Code[Industry Category ISIC Code\
+		],
+	  BAU Output by ISIC Code by Year[Industry Category ISIC Code]
+	)
+	~	Dmnl
+	~	Drives supplier industries' physical production, energy use and \
+		emissions. Divided back out of Change in Nonenergy Industry Revenue due \
+		to Production Changes, because the dollars are booked through Change in \
+		Supplier Output due to Remanufacturing by ISIC Code.
 	|
 
 Percent Change in Transport Demand due to Macroeconomic Feedbacks by Cargo Type[passenger\
@@ -72009,6 +72249,18 @@ RCDCb Reliability Credit Derate Curve Scale Parameter=
 	~	Dmnl
 	~		|
 
+RDR Remanufacturing Displacement Ratio=
+	GET DIRECT CONSTANTS(
+	   'InputData/indst/REM/RDR.csv',
+	   ',',
+	   'B2'
+	)
+	~	Dmnl
+	~	New products not bought per remanufactured product sold. Below 1, \
+		cheaper remanufactured products raise total purchases (rebound), and \
+		the extra units are bought from the repair industry.
+	|
+
 Recipient Cash Flow Entity<->
 	Cash Flow Entity
 	~	
@@ -72358,6 +72610,75 @@ Remaining RPS Required Generation after Guaranteed Dispatch and Zero and Negativ
 	)
 	~	MW*hr
 	~		|
+
+Remanufactured Product Purchases[Industry Category,Cash Flow Entity]=
+	(1 - RPDbIC Remanufactured Product Price Discount by Industry Category[Industry Category\
+		])
+	* Remanufactured Products Sold at New Product Value[Industry Category,Cash Flow Entity\
+		]
+	~	$
+	~		|
+
+Remanufactured Product Sales by Industry Category[Industry Category]=
+	SUM(Remanufactured Product Purchases[Industry Category,Cash Flow Entity!])
+	~	$
+	~	Sales of remanufactured products by the industry that makes the new \
+		product, before sales tax.
+	|
+
+Remanufactured Products Sold at New Product Value[Industry Category,Cash Flow Entity]=
+	Remanufactured Share of Purchases by Purchasing Entity[Industry Category,Cash Flow Entity\
+		]
+	* BAU Domestic Purchases of Nonenergy Products by Entity[Industry Category,Cash Flow Entity\
+		]
+	~	$
+	~	Remanufactured products valued at the price of the new products they \
+		stand in for.
+	|
+
+Remanufactured Share of Purchases by Purchasing Entity[Industry Category,Cash Flow Entity\
+		] :EXCEPT: [Industry Category,government],[Industry Category,foreign entities]=
+	RTPbIC Remanufacturing Technical Potential by Industry Category[Industry Category]
+	* MIN(1, Share of Remanufacturing Potential Achieved This Year[Industry Category]) ~~|
+Remanufactured Share of Purchases by Purchasing Entity[Industry Category,government]=
+	RTPbIC Remanufacturing Technical Potential by Industry Category[Industry Category]
+	* MIN(
+	    1,
+	    Share of Remanufacturing Potential Achieved This Year[Industry Category]
+	    + Share of Remanufacturing Potential Achieved in Government Purchases This Year[Industry Category\
+		]
+	  ) ~~|
+Remanufactured Share of Purchases by Purchasing Entity[Industry Category,foreign entities\
+		]=
+	0
+	~	Dmnl
+	~	Exports are excluded: remanufacturing serves domestic buyers, as in the \
+		technical potential.
+	|
+
+Remanufacturing Displaced Purchases as Share of BAU Output[Industry Category]=
+	ZIDZ(
+	  Total New Product Purchases Displaced by Remanufacturing[Industry Category],
+	  BAU Output by ISIC Code by Year[Industry Category ISIC Code]
+	)
+	~	Dmnl
+	~		|
+
+Remanufacturing Intermediate Cost Savings Share by ISIC Code[ISIC Code]=
+	ZIDZ(
+	  SUM(
+	    Net Purchase Savings from Remanufacturing by Purchasing Entity[Industry Category!,nonenergy industries\
+		]
+	    * FoGPbEaIC Fraction of Goods Purchased by ISIC Code[Industry Category!,ISIC Code]
+	  ),
+	  BAU Output by ISIC Code by Year[ISIC Code]
+	)
+	~	Dmnl
+	~	Business buyers' savings as a share of their output. Industry Category \
+		buyers pass them on as lower prices, as with material efficiency; savings \
+		of other buyers (services, utilities) stay with the nonenergy industries \
+		cash flow entity.
+	|
 
 Renewable Electricity Generation Converted to Primary Energy[hydro es]=
 	Electricity Generation by Type Including Distributed Generation[hydro es]
@@ -72991,6 +73312,16 @@ RM Reserve Margin:INTERPOLATE::=
 	~	Dmnl
 	~		|
 
+RMIpDoS Remanufacturing Material Inputs per Dollar of Sales[Industry Category]=
+	GET DIRECT CONSTANTS(
+	   'InputData/indst/REM/RMIpDoS.csv',
+	   ',',
+	   'B2*'
+	)
+	~	Dmnl
+	~	Manufactured goods a remanufacturer buys per dollar of sales.
+	|
+
 RnD Building Capital Cost Perc Reduction[Building Component]=
 	0,	{heating}
 	0,	{cooling and ventilation}
@@ -73348,6 +73679,15 @@ RPbBCT Rebate Percentage by Building Component Type[Building Type,Building Compo
 	~	Dmnl
 	~		|
 
+RPDbIC Remanufactured Product Price Discount by Industry Category[Industry Category]=
+	GET DIRECT CONSTANTS(
+	   'InputData/indst/REM/RPDbIC.csv',
+	   ',',
+	   'B2*'
+	)
+	~	Dmnl
+	~		|
+
 RPEF Retail Price Equivalent Factor[Cargo Type,Vehicle Type]=
 	GET DIRECT CONSTANTS(
 	   'InputData/trans/RPEF/RPEF.csv',
@@ -73590,6 +73930,19 @@ RTMF Recipient Transportation Mode Fractions[freight,Vehicle Type,Target Vehicle
 	)
 	~	Dmnl
 	~		|
+
+RTPbIC Remanufacturing Technical Potential by Industry Category[Industry Category]=
+	GET DIRECT CONSTANTS(
+	   'InputData/indst/REM/RTPbIC.csv',
+	   ',',
+	   'B2*'
+	)
+	~	Dmnl
+	~	Share of each category's domestically consumed output that could \
+		technically be remanufactured beyond what is already remanufactured \
+		today (which is in the baseline economic data), with no limit from \
+		collecting used products, labor or buyer acceptance.
+	|
 
 RUoMV Relative Use of Marginal Vehicles[Vehicle Type,Cargo Type]=
 	GET DIRECT CONSTANTS(
@@ -74506,6 +74859,93 @@ Share of Procured Cement by Pathway[Cement Production Pathway]=
 		shareweights. The conventional kiln's share is cement blended down to its \
 		qualifying clinker ratio.
 	|
+
+Share of Remanufacturing Potential Achieved[Industry Category]=
+	0,	{agriculture and forestry 01T03}
+	0,	{coal mining 05}
+	0,	{oil and gas extraction 06}
+	0,	{other mining and quarrying 07T08}
+	0,	{food beverage and tobacco 10T12}
+	0,	{textiles apparel and leather 13T15}
+	0,	{wood products 16}
+	0,	{pulp paper and printing 17T18}
+	0,	{refined petroleum and coke 19}
+	0,	{chemicals 20}
+	0,	{rubber and plastic products 22}
+	0,	{glass and glass products 231}
+	0,	{cement and other nonmetallic minerals 239}
+	0,	{iron and steel 241}
+	0,	{other metals 242}
+	0,	{metal products except machinery and vehicles 25}
+	0,	{computers and electronics 26}
+	0,	{appliances and electrical equipment 27}
+	0,	{other machinery 28}
+	0,	{road vehicles 29}
+	0,	{nonroad vehicles 30}
+	0,	{other manufacturing 31T33}
+	0,	{energy pipelines and gas processing 352T353}
+	0,	{water and waste 36T39}
+	0	{construction 41T43}
+	~	Dmnl [0,1,0.01]
+	~	Share of the category's technical remanufacturing potential reached for \
+		all domestic buyers.
+	|
+
+Share of Remanufacturing Potential Achieved in Government Purchases[Industry Category\
+		]=
+	0,	{agriculture and forestry 01T03}
+	0,	{coal mining 05}
+	0,	{oil and gas extraction 06}
+	0,	{other mining and quarrying 07T08}
+	0,	{food beverage and tobacco 10T12}
+	0,	{textiles apparel and leather 13T15}
+	0,	{wood products 16}
+	0,	{pulp paper and printing 17T18}
+	0,	{refined petroleum and coke 19}
+	0,	{chemicals 20}
+	0,	{rubber and plastic products 22}
+	0,	{glass and glass products 231}
+	0,	{cement and other nonmetallic minerals 239}
+	0,	{iron and steel 241}
+	0,	{other metals 242}
+	0,	{metal products except machinery and vehicles 25}
+	0,	{computers and electronics 26}
+	0,	{appliances and electrical equipment 27}
+	0,	{other machinery 28}
+	0,	{road vehicles 29}
+	0,	{nonroad vehicles 30}
+	0,	{other manufacturing 31T33}
+	0,	{energy pipelines and gas processing 352T353}
+	0,	{water and waste 36T39}
+	0	{construction 41T43}
+	~	Dmnl [0,1,0.01]
+	~	Procurement policy: additional share of the technical potential reached \
+		in government purchases, on top of the general lever.
+	|
+
+Share of Remanufacturing Potential Achieved in Government Purchases This Year\
+		[Industry Category]=
+	Share of Remanufacturing Potential Achieved in Government Purchases[Industry Category\
+		]
+	* VECTOR ELM MAP(
+	    Selected Policy Implementation Schedule[indst remanufacturing procurement X agriculture and forestry 01T03\
+		],
+
+	    (Industry Category-1)
+	  )
+	~	Dmnl
+	~		|
+
+Share of Remanufacturing Potential Achieved This Year[Industry Category]=
+	Share of Remanufacturing Potential Achieved[Industry Category]
+	* VECTOR ELM MAP(
+	    Selected Policy Implementation Schedule[indst remanufacturing X agriculture and forestry 01T03\
+		],
+
+	    (Industry Category-1)
+	  )
+	~	Dmnl
+	~		|
 
 Share of Start Year Buildings Surviving[Building Type]=
 	MAX(
@@ -75456,6 +75896,15 @@ SoPEASbRIC Share of Process Emissions Abatement Spending by Recipient ISIC Code[
 SoRFUaEP Share of Refining Fuel Use at Ethanol Plants=
 	GET DIRECT CONSTANTS(
 	   'InputData/indst/SoRFUaEP/SoRFUaEP.csv',
+	   ',',
+	   'B2'
+	)
+	~	Dmnl
+	~		|
+
+SoSRfSP Share of Steel Recovered from Scrapped Products=
+	GET DIRECT CONSTANTS(
+	   'InputData/indst/REM/SoSRfSP.csv',
 	   ',',
 	   'B2'
 	)
@@ -77596,6 +78045,18 @@ Steel Reline Share at Decision[Steel Production Pathway]=
 	~	Dmnl
 	~		|
 
+Steel Remanufacturing Multiplier by End Use[Steel End Use]=
+	MAX(
+	  0,
+	  1
+	  + SUM(
+	      SUSbBI Steel Use Share by Buying Industry[Steel End Use,Industry Category!]
+	      * Percent Change in New Product Production due to Remanufacturing[Industry Category!]
+	    )
+	)
+	~	Dmnl
+	~		|
+
 Steel Retrofit Net Value of Capture=
 	Value of CCS[iron and steel 241,process emissions]
 	- Steel Capture Energy Cost per Ton CO2
@@ -77649,6 +78110,20 @@ Steel Scrap Share Basis:
 	~	
 	~		|
 
+Steel Scrap Supply Lost to Remanufacturing=
+	SoSRfSP Share of Steel Recovered from Scrapped Products
+	* SUM(
+	    BAU Steel Use by End Use[Steel End Use!]
+	    * SUSbBI Steel Use Share by Buying Industry[Steel End Use!,Industry Category!]
+	    * Remanufacturing Displaced Purchases as Share of BAU Output[Industry Category!]
+	  )
+	~	metric tons/Year
+	~	Steel in the old products that stay in use instead of being scrapped. \
+		Imported products are assumed to hold as much steel per dollar as \
+		domestic ones, and the scrap is lost in the year the replacement would \
+		have been bought.
+	|
+
 Steel Target Import Share=
 	ZIDZ(
 	  Steel Net Import Share after Buy In Region * Steel Import Attractiveness Ratio,
@@ -77685,17 +78160,20 @@ Steel Use by End Use[steel for vehicles]=
 	Start Year Steel Use * SUSbEU Steel Use Share by End Use[steel for vehicles]
 	* ZIDZ(Last Year Steel in New Vehicles, SYSiNV Start Year Steel in New Vehicles)
 	* Steel Material Efficiency Multiplier by End Use[steel for vehicles]
-	* Steel Buy In Region Multiplier by End Use[steel for vehicles] ~~|
+	* Steel Buy In Region Multiplier by End Use[steel for vehicles]
+	* Steel Remanufacturing Multiplier by End Use[steel for vehicles] ~~|
 Steel Use by End Use[steel for power plants]=
 	Last Year Steel in New Generating Capacity
 	* Steel Material Efficiency Multiplier by End Use[steel for power plants]
-	* Steel Buy In Region Multiplier by End Use[steel for power plants] ~~|
+	* Steel Buy In Region Multiplier by End Use[steel for power plants]
+	* Steel Remanufacturing Multiplier by End Use[steel for power plants] ~~|
 Steel Use by End Use[steel for oil and gas]=
 	Start Year Steel Use * SUSbEU Steel Use Share by End Use[steel for oil and gas]
 	* ZIDZ(Last Year Oil and Gas Production for Steel Demand, SYOaGP Start Year Oil and Gas Production\
 		)
 	* Steel Material Efficiency Multiplier by End Use[steel for oil and gas]
-	* Steel Buy In Region Multiplier by End Use[steel for oil and gas] ~~|
+	* Steel Buy In Region Multiplier by End Use[steel for oil and gas]
+	* Steel Remanufacturing Multiplier by End Use[steel for oil and gas] ~~|
 Steel Use by End Use[steel for construction and other]=
 	Start Year Steel Use * SUSbEU Steel Use Share by End Use[steel for construction and other\
 		]
@@ -77705,6 +78183,7 @@ Steel Use by End Use[steel for construction and other]=
 		])
 	* Steel Material Efficiency Multiplier by End Use[steel for construction and other]
 	* Steel Buy In Region Multiplier by End Use[steel for construction and other]
+	* Steel Remanufacturing Multiplier by End Use[steel for construction and other]
 	~	metric tons/Year
 	~		|
 
@@ -80058,6 +80537,8 @@ This Year Change in Industry Unit Costs as Share of BAU Output with Hold at Mini
 		]
 	    - Material Efficiency Intermediate Cost Savings Share by ISIC Code[Industry Category ISIC Code\
 		]
+	    - Remanufacturing Intermediate Cost Savings Share by ISIC Code[Industry Category ISIC Code\
+		]
 	  )
 	  * SoCiIEPTtB Share of Change in Industry Expenses Passed Through to Buyers[Industry Category\
 		],
@@ -82148,6 +82629,12 @@ Total New Other Hydrogen Production Capacity This Year=
 		!])
 	)
 	~	BTU
+	~		|
+
+Total New Product Purchases Displaced by Remanufacturing[Industry Category]=
+	SUM(New Product Purchases Displaced by Remanufacturing[Industry Category,Cash Flow Entity\
+		!])
+	~	$
 	~		|
 
 Total Other Fuel Tax Revenue=
@@ -86055,6 +86542,8 @@ Chemicals Purchase Commitment and Intensity Standard
 10,311,Perc Subsidy for Industrial CHP Capital Cost,435,460,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,312,Subsidy for Industrial CHP Electricity Production,705,670,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,313,Perc Reduction in Industrial CHP Standby Charges,1154,610,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,314,Share of Remanufacturing Potential Achieved,265,975,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,315,Share of Remanufacturing Potential Achieved in Government Purchases,265,1088,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Control Settings
@@ -86550,14 +87039,14 @@ Control Settings
 10,352,Boolean Use Non BAU Capacity Retirement Schedule This Year,183,1671,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
 1,353,351,352,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,354,1,352,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,355,Industry Sector Minimum Fraction of CCS Achieved,1512,2135,75,30,8,130,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-12,356,0,1462,2048,160,20,3,135,0,12,-1,2,0,0,-1--1--1,192-192-192,|14||0-0-0,0,0,0,0,0,0
+10,355,Industry Sector Minimum Fraction of CCS Achieved,1512,2335,75,30,8,130,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+12,356,0,1462,2248,160,20,3,135,0,12,-1,2,0,0,-1--1--1,192-192-192,|14||0-0-0,0,0,0,0,0,0
 Other Industry Sector Policies
-10,357,Industry Sector Minimum Fraction of CCS Achieved This Year,1852,2135,85,28,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,357,Industry Sector Minimum Fraction of CCS Achieved This Year,1852,2335,85,28,8,131,0,0,0,0,0,0,0,0,0,0,0,0
 1,358,355,357,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,359,79,357,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,360,Fraction of Imported Industrial Outputs Shifted to In Region Suppliers,1512,2218,75,30,8,130,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,361,Fraction of Imported Industrial Outputs Shifted to In Region Suppliers This Year,1852,2218,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,360,Fraction of Imported Industrial Outputs Shifted to In Region Suppliers,1512,2418,75,30,8,130,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,361,Fraction of Imported Industrial Outputs Shifted to In Region Suppliers This Year,1852,2418,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
 1,362,360,361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,363,79,361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,364,Fraction of N2O Abatement Achieved,1519,119,75,30,8,130,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -86690,11 +87179,11 @@ We do not need a "this year" version of the Non-BAU Mandated Capacity Retrofit S
 1,490,488,489,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
 1,491,79,489,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
 10,492,Perc Subsidy for Electricity Sector CCS Transport and Storage Costs,-186,2134,75,32,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,493,Perc Subsidy for Industry Sector CCS Transport and Storage Costs,1512,2307,73,39,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,493,Perc Subsidy for Industry Sector CCS Transport and Storage Costs,1512,2507,73,39,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,494,Perc Subsidy for Electricity Sector CCS Transport and Storage Costs This Year,183,2134,74,32,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 1,495,492,494,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
 1,496,1,494,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
-10,497,Perc Subsidy for Industry Sector CCS Transport and Storage Costs This Year,1852,2307,73,39,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,497,Perc Subsidy for Industry Sector CCS Transport and Storage Costs This Year,1852,2507,73,39,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 10,498,Perc Subsidy for Hydrogen Sector CCS Transport and Storage Costs This Year,1008,1218,73,39,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 10,499,Perc Subsidy for Hydrogen Sector CCS Transport and Storage Costs,686,1218,73,39,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,500,499,498,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
@@ -86703,8 +87192,8 @@ We do not need a "this year" version of the Non-BAU Mandated Capacity Retrofit S
 10,503,Boolean Use Non BAU Distributed Solar Capacity This Year,1007,9,70,32,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 1,504,502,503,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
 1,505,48,503,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
-10,506,Boolean Use Non BAU Industry CCS Subsidies This Year,1852,2411,70,32,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,507,Boolean Use Non BAU Industry CCS Subsidies,1512,2411,57,32,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,506,Boolean Use Non BAU Industry CCS Subsidies This Year,1852,2611,70,32,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,507,Boolean Use Non BAU Industry CCS Subsidies,1512,2611,57,32,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,508,Boolean Use Non BAU Process Emissions Additions,1543,273,75,32,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,509,Boolean Use Non BAU Process Emissions Additions This Year,1851,273,70,39,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 1,510,79,509,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
@@ -86765,8 +87254,8 @@ We use "last year" to not not allow equipment to be un-retired.
 10,564,Additional Subsidy for Elec Production for Existing Plants in Dollars,-217,2402,93,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,565,564,563,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
 1,566,1,563,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,567,Boolean Increase in Fuel Production from Oil and Gas Leasing This Year,1852,2506,92,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,568,Boolean Increase in Fuel Production from Oil and Gas Leasing,1512,2506,92,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,567,Boolean Increase in Fuel Production from Oil and Gas Leasing This Year,1852,2706,92,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,568,Boolean Increase in Fuel Production from Oil and Gas Leasing,1512,2706,92,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,569,Additional Subsidy for Elec Production for Existing Plants in Dollars,-685,109,93,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 10,570,Additional Subsidy for Elec Production for Existing Plants,-918,109,92,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,571,570,569,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
@@ -86813,10 +87302,10 @@ We do not need a "this year" version of the Non-BAU Max Fuel Consumption Schedul
 1,610,608,606,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,611,79,597,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,612,79,606,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,613,Perc Subsidy for Waste Heat Measure Capital Cost,1512,2599,73,32,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,614,Perc Subsidy for Waste Heat Measure Capital Cost This Year,1851,2599,81,32,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,615,Perc Subsidy for Process Efficiency Measure Capital Cost,1512,2675,80,32,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,616,Perc Subsidy for Process Efficiency Measure Capital Cost This Year,1851,2675,88,32,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,613,Perc Subsidy for Waste Heat Measure Capital Cost,1512,2799,73,32,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,614,Perc Subsidy for Waste Heat Measure Capital Cost This Year,1851,2799,81,32,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,615,Perc Subsidy for Process Efficiency Measure Capital Cost,1512,2875,80,32,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,616,Perc Subsidy for Process Efficiency Measure Capital Cost This Year,1851,2875,88,32,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 10,617,GRA for Industry Financing Support,2301,1771,73,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,618,GRA for Industry Financing Support This Year,2613,1771,81,19,8,131,0,0,0,0,0,0,0,0,0,0,0,0
 1,619,617,618,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
@@ -86837,42 +87326,42 @@ We do not need a "this year" version of the Non-BAU Max Fuel Consumption Schedul
 10,634,Percent Reduction in Cement Content of Concrete This Year,1851,870,95,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 1,635,633,634,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
 1,636,79,634,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,637,Fraction of Fossil Kiln Energy Shifted,1540,2752,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,638,Fraction of Fossil Kiln Energy Shifted This Year,1851,2752,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
-10,639,Perc Subsidy for Cement Pathway Capital Cost,1512,2827,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,640,Perc Subsidy for Cement Pathway Capital Cost This Year,1851,2827,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
-10,641,Minimum Share of New Clinker Capacity by Pathway,1512,2902,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,642,Minimum Share of New Clinker Capacity by Pathway This Year,1851,2902,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
-10,643,RnD Cement Pathway Capital Cost Perc Reduction,1512,2977,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,644,RnD Cement Pathway Capital Cost Perc Reduction This Year,1851,2977,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
-10,645,Fraction of Below Standard Clinker Capacity Forced to Decide Each Year,1512,3127,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,646,Fraction of Below Standard Clinker Capacity Forced to Decide Each Year This Year,1851,3127,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
-10,647,Percent Improvement in Overhauled Kiln Energy Intensity,1512,3202,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,648,Percent Improvement in Overhauled Kiln Energy Intensity This Year,1851,3202,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
-10,649,Additional Clinker Capacity Retired per Unit of New Capacity,1512,3277,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,650,Additional Clinker Capacity Retired per Unit of New Capacity This Year,1851,3277,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
-10,651,Cement CCfD Strike Price This Year,1851,3352,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,637,Fraction of Fossil Kiln Energy Shifted,1540,2952,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,638,Fraction of Fossil Kiln Energy Shifted This Year,1851,2952,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,639,Perc Subsidy for Cement Pathway Capital Cost,1512,3027,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,640,Perc Subsidy for Cement Pathway Capital Cost This Year,1851,3027,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,641,Minimum Share of New Clinker Capacity by Pathway,1512,3102,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,642,Minimum Share of New Clinker Capacity by Pathway This Year,1851,3102,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,643,RnD Cement Pathway Capital Cost Perc Reduction,1512,3177,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,644,RnD Cement Pathway Capital Cost Perc Reduction This Year,1851,3177,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,645,Fraction of Below Standard Clinker Capacity Forced to Decide Each Year,1512,3327,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,646,Fraction of Below Standard Clinker Capacity Forced to Decide Each Year This Year,1851,3327,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,647,Percent Improvement in Overhauled Kiln Energy Intensity,1512,3402,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,648,Percent Improvement in Overhauled Kiln Energy Intensity This Year,1851,3402,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,649,Additional Clinker Capacity Retired per Unit of New Capacity,1512,3477,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,650,Additional Clinker Capacity Retired per Unit of New Capacity This Year,1851,3477,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,651,Cement CCfD Strike Price This Year,1851,3552,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
 10,652,Cement CCfD Strike Price in Dollars,-685,392,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,653,Cement CCfD Strike Price,-918,392,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,654,211,652,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 1,655,653,652,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-10,656,Cement CCfD Strike Price in Dollars,1687,3352,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,657,Fraction of Cement Demand Purchased under Low Carbon Procurement This Year,1851,3427,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
-10,658,Fraction of Cement Demand Purchased under Low Carbon Procurement,1512,3427,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,659,Low Carbon Cement Production Tax Credit This Year,1851,3502,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,656,Cement CCfD Strike Price in Dollars,1687,3552,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,657,Fraction of Cement Demand Purchased under Low Carbon Procurement This Year,1851,3627,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,658,Fraction of Cement Demand Purchased under Low Carbon Procurement,1512,3627,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,659,Low Carbon Cement Production Tax Credit This Year,1851,3702,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
 10,660,Low Carbon Cement Production Tax Credit in Dollars,-685,462,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,661,Low Carbon Cement Production Tax Credit,-918,462,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,662,211,660,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 1,663,661,660,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-10,664,Low Carbon Cement Production Tax Credit in Dollars,1687,3502,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,665,Cement Border Fee Rate This Year,1851,3577,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,664,Low Carbon Cement Production Tax Credit in Dollars,1687,3702,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,665,Cement Border Fee Rate This Year,1851,3777,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
 10,666,Cement Border Fee Rate in Dollars,-685,532,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,667,Cement Border Fee Rate,-918,532,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,668,211,666,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 1,669,667,666,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-10,670,Cement Border Fee Rate in Dollars,1687,3577,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,671,Cement CO2 Intensity Standard This Year,1851,3652,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
-10,672,Cement CO2 Intensity Standard,1512,3652,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,670,Cement Border Fee Rate in Dollars,1687,3777,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,671,Cement CO2 Intensity Standard This Year,1851,3852,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,672,Cement CO2 Intensity Standard,1512,3852,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,673,GRA for Industry Clean Materials Support,2301,1827,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,674,GRA for Industry Clean Materials Support This Year,2613,1827,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
 1,675,673,674,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
@@ -86890,10 +87379,10 @@ We do not need a "this year" version of the Non-BAU Max Fuel Consumption Schedul
 10,687,Required Low Carbon Share of Hydrogen Demand by Sector,682,1477,75,28,8,130,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,688,686,684,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,689,687,685,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,690,Fraction of Chemicals Syngas Vent CO2 Avoided by Hydrogen Injection,1512,3727,75,30,8,2,0,5,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,691,Fraction of Chemicals Syngas Vent CO2 Avoided by Hydrogen Injection This Year,1851,3727,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
-10,692,Fraction of Chemicals Stack Process CO2 Abated by Electrified Heat,1512,3802,75,30,8,2,0,5,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,693,Fraction of Chemicals Stack Process CO2 Abated by Electrified Heat This Year,1851,3802,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,690,Fraction of Chemicals Syngas Vent CO2 Avoided by Hydrogen Injection,1512,3927,75,30,8,2,0,5,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,691,Fraction of Chemicals Syngas Vent CO2 Avoided by Hydrogen Injection This Year,1851,3927,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,692,Fraction of Chemicals Stack Process CO2 Abated by Electrified Heat,1512,4002,75,30,8,2,0,5,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,693,Fraction of Chemicals Stack Process CO2 Abated by Electrified Heat This Year,1851,4002,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
 10,694,Perc Subsidy for Hydrogen Production Capital Costs,682,1562,75,28,8,130,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,695,Perc Subsidy for Hydrogen Production Capital Costs This Year,1008,1562,84,28,8,131,0,0,0,0,0,0,0,0,0,0,0,0
 1,696,694,695,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
@@ -87000,8 +87489,8 @@ Steel Pathway Policies
 1,796,765,764,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,797,GRA for Border Charge Revenue,2301,1893,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,798,GRA for Border Charge Revenue This Year,2613,1893,75,20,8,131,0,0,0,0,0,0,0,0,0,0,0,0
-10,799,Tariff Rate on Imports This Year,1852,3877,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
-10,800,Tariff Rate on Imports,1512,3877,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,799,Tariff Rate on Imports This Year,1852,4077,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,800,Tariff Rate on Imports,1512,4077,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,801,493,497,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
 1,802,79,497,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
 1,803,507,506,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
@@ -87086,12 +87575,12 @@ Scheduling the Chemicals Commitment and Intensity Standard
 1,879,872,869,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,880,874,870,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,881,875,870,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,882,Fraction of Chemicals Diffuse Feedstock CO2 Avoided by Bio Feedstock,1512,3952,75,30,8,2,0,5,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,883,Fraction of Chemicals Diffuse Feedstock CO2 Avoided by Bio Feedstock This Year,1851,3952,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,882,Fraction of Chemicals Diffuse Feedstock CO2 Avoided by Bio Feedstock,1512,4152,75,30,8,2,0,5,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,883,Fraction of Chemicals Diffuse Feedstock CO2 Avoided by Bio Feedstock This Year,1851,4152,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
 1,884,882,883,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,885,1,883,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,886,Recycled Content Share of Chemicals Fossil Feedstock,1512,4027,75,30,8,2,0,5,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,887,Recycled Content Share of Chemicals Fossil Feedstock This Year,1851,4027,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
+10,886,Recycled Content Share of Chemicals Fossil Feedstock,1512,4227,75,30,8,2,0,5,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,887,Recycled Content Share of Chemicals Fossil Feedstock This Year,1851,4227,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
 1,888,886,887,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,889,1,887,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,890,Perc Reduction in Maximum Scrap Imports,2979,2920,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -87103,10 +87592,10 @@ Scheduling the Chemicals Commitment and Intensity Standard
 10,896,Boolean Use Non BAU Free Allocation Share,712,934,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,897,896,895,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 1,898,48,895,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-10,899,Min Fraction of Industrial CHP Conversion Potential Deployed,1512,4102,75,32,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,900,Min Fraction of Industrial CHP Conversion Potential Deployed This Year,1851,4102,75,32,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,901,Perc Subsidy for Industrial CHP Capital Cost,1512,4177,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,902,Perc Subsidy for Industrial CHP Capital Cost This Year,1851,4177,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,899,Min Fraction of Industrial CHP Conversion Potential Deployed,1512,4302,75,32,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,900,Min Fraction of Industrial CHP Conversion Potential Deployed This Year,1851,4302,75,32,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,901,Perc Subsidy for Industrial CHP Capital Cost,1512,4377,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,902,Perc Subsidy for Industrial CHP Capital Cost This Year,1851,4377,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 1,903,899,900,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,904,79,900,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,905,901,902,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
@@ -87115,14 +87604,22 @@ Scheduling the Chemicals Commitment and Intensity Standard
 10,908,Subsidy for Industrial CHP Electricity Production in Dollars,-685,602,75,32,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 1,909,907,908,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,910,211,908,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,911,Subsidy for Industrial CHP Electricity Production in Dollars,1512,4252,75,32,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,912,Subsidy for Industrial CHP Electricity Production This Year,1851,4252,75,32,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,911,Subsidy for Industrial CHP Electricity Production in Dollars,1512,4452,75,32,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,912,Subsidy for Industrial CHP Electricity Production This Year,1851,4452,75,32,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 1,913,911,912,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,914,79,912,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,915,Perc Reduction in Industrial CHP Standby Charges,1512,4327,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,916,Perc Reduction in Industrial CHP Standby Charges This Year,1851,4327,75,32,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,915,Perc Reduction in Industrial CHP Standby Charges,1512,4527,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,916,Perc Reduction in Industrial CHP Standby Charges This Year,1851,4527,75,32,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 1,917,915,916,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,918,79,916,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,919,Share of Remanufacturing Potential Achieved This Year,1851,2022,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,920,Share of Remanufacturing Potential Achieved in Government Purchases This Year,1851,2122,75,40,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,921,Share of Remanufacturing Potential Achieved,1512,2022,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,922,Share of Remanufacturing Potential Achieved in Government Purchases,1512,2122,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,923,921,919,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,924,922,920,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,925,1,919,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,926,1,920,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Transportation - Main
@@ -102071,6 +102568,12 @@ Deducting Free Permits from the Border Charge
 1,1970,1913,1569,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,1971,Change in Industrial Fuel Use due to CHP,14060,2251,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,1972,1971,42,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1973,Percent Change in Domestic Sales due to Remanufacturing,1985,-360,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1974,Change in Imports of Nonenergy Products due to Remanufacturing,1240,-814,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1975,1973,102,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1976,1974,192,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1977,Percent Change in Production due to Remanufacturing Supplier Savings,1700,-210,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1978,1977,102,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Industry - Cement
@@ -104510,6 +105013,8 @@ BAU Adding Capture Partway Through a Campaign
 1,2372,2368,2366,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,2373,2369,2366,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,2374,2366,2069,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,2375,Percent Change in Production due to Remanufacturing Supplier Savings,-634,-737,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,2376,2375,1829,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Industry - Steel
@@ -106482,6 +106987,29 @@ BAU Scrap Used by Routes Other Than Scrap EAF
 1,1913,1903,1900,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 1,1914,1904,1900,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 1,1915,1905,1414,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,1916,Steel Remanufacturing Multiplier by End Use,1405,807,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1917,SUSbBI Steel Use Share by Buying Industry,1665,692,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1918,Percent Change in New Product Production due to Remanufacturing,1665,807,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1919,SoSRfSP Share of Steel Recovered from Scrapped Products,-140,16700,75,26,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1920,BAU Steel Use by End Use,120,16700,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1921,SUSbBI Steel Use Share by Buying Industry,380,16700,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1922,Remanufacturing Displaced Purchases as Share of BAU Output,640,16700,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1923,Steel Scrap Supply Lost to Remanufacturing,250,16815,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1924,DSSfSaBP Domestic Scrap Supply for Steel at Base Price,900,16700,75,26,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,1925,Perc Change in Steel Scrap Supply due to Remanufacturing,900,16815,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1926,Perc Change in Steel Scrap Supply due to Remanufacturing,350,16174,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1927,Perc Change in Steel Scrap Supply due to Remanufacturing,7280,3094,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1928,1916,1050,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1929,1917,1916,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1930,1918,1916,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1931,1919,1923,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1932,1920,1923,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1933,1921,1923,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1934,1922,1923,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1935,1923,1925,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1936,1924,1925,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1937,1926,1777,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1938,1927,294,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Industry - Chemicals
@@ -109732,6 +110260,139 @@ Reducing the Electricity Price for Chosen Industries
 1,1350,1349,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,1351,Change in Industrial CHP Standby Charges by Fuel,7915,4260,75,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,1352,1351,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,1353,0,8955,9511,2095,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
+Remanufacturing
+12,1354,0,7615,9661,755,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Shifting Purchases from New to Remanufactured Products
+10,1355,Remanufactured Share of Purchases by Purchasing Entity,7225,10132,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1356,BAU Domestic Purchases of Nonenergy Products by Entity,7485,10017,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1357,Remanufactured Products Sold at New Product Value,7485,10132,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1358,New Product Purchases Displaced by Remanufacturing,7745,10132,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1359,Remanufactured Product Purchases,7745,10247,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1360,Total New Product Purchases Displaced by Remanufacturing,8005,10132,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1361,Domestic Share of BAU Domestic Purchases of Nonenergy Products,8005,10247,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1362,Change in Imports of Nonenergy Products due to Remanufacturing,8265,10132,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1363,RTPbIC Remanufacturing Technical Potential by Industry Category,7225,10017,75,33,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1364,RDR Remanufacturing Displacement Ratio,7745,10017,75,19,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1365,RPDbIC Remanufactured Product Price Discount by Industry Category,7745,10362,75,33,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1366,BAU Output by ISIC Code by Year,7485,9902,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,1367,BESoP BAU Export Share of Production,7225,9902,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1368,BAU Imported Output by ISIC Code,7745,9902,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1369,FoGPbEaIC Fraction of Goods Purchased by Entity,7225,9787,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1370,BAU Output by ISIC Code by Year,8005,10362,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,1371,BESoP BAU Export Share of Production,8265,10362,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1372,BAU Imported Output by ISIC Code,7745,10477,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1373,Share of Remanufacturing Potential Achieved This Year,7225,10247,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1374,Share of Remanufacturing Potential Achieved in Government Purchases This Year,6965,10132,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1375,1363,1355,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1376,1355,1357,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1377,1356,1357,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1378,1364,1358,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1379,1357,1358,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1380,1365,1359,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1381,1357,1359,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1382,1358,1360,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1383,1360,1362,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1384,1361,1362,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1385,1366,1356,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1386,1367,1356,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1387,1368,1356,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1388,1369,1356,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1389,1370,1361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1390,1371,1361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1391,1372,1361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1392,1373,1355,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1393,1374,1355,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,1394,0,9215,9661,625,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Remanufacturing Changes in Industry Revenue and Production
+10,1395,Change in Nonenergy Industry Revenue due to Remanufacturing by Purchasing Entity,8955,9902,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1396,Change in Domestic Production due to Remanufacturing,9215,9902,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1397,Percent Change in Domestic Sales due to Remanufacturing,9475,9902,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1398,Percent Change in New Product Production due to Remanufacturing,9475,10017,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1399,Remanufacturing Displaced Purchases as Share of BAU Output,8955,10017,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1400,New Product Purchases Displaced by Remanufacturing,8955,9787,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1401,Domestic Share of BAU Domestic Purchases of Nonenergy Products,8695,9902,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1402,VoSTR VAT or Sales Tax Rate,8695,9787,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1403,Remanufactured Product Purchases,9215,9787,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1404,Total New Product Purchases Displaced by Remanufacturing,8955,10132,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1405,BAU Output by ISIC Code by Year,8695,10017,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,1406,BAU Output by ISIC Code by Year,9475,9844,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,1407,BESoP BAU Export Share of Production,9735,9787,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1408,VoSTR VAT or Sales Tax Rate,9215,10017,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1409,BAU Output by ISIC Code by Year,9475,10074,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+1,1410,1395,1396,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1411,1396,1397,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1412,1400,1395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1413,1401,1395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1414,1402,1395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1415,1403,1395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1416,1404,1399,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1417,1405,1399,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1418,1406,1397,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1419,1407,1397,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1420,1408,1396,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1421,1409,1398,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,1422,0,10555,9661,495,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Remanufacturing Savings for Business Buyers
+10,1423,Net Purchase Savings from Remanufacturing by Purchasing Entity,10425,9902,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1424,Remanufacturing Intermediate Cost Savings Share by ISIC Code,10685,9902,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1425,Direct Production Cost Savings due to Remanufacturing by Industry Category,10945,9902,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1426,New Product Purchases Displaced by Remanufacturing,10425,9787,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1427,Domestic Share of BAU Domestic Purchases of Nonenergy Products,10425,10017,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1428,VoSTR VAT or Sales Tax Rate,10165,9902,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1429,Remanufactured Product Purchases,10295,9844,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1430,FoGPbEaIC Fraction of Goods Purchased by ISIC Code,10685,9787,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1431,BAU Output by ISIC Code by Year,10685,10017,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+1,1432,1423,1424,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1433,1424,1425,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1434,1426,1423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1435,1427,1423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1436,1428,1423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1437,1429,1423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1438,1430,1424,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1439,1431,1424,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1440,1431,1425,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1441,Change in Domestic Production due to Remanufacturing,7360,5324,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1442,Change in Nonenergy Industry Revenue due to Remanufacturing by Purchasing Entity,8550,5278,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1443,Percent Change in Domestic Sales due to Remanufacturing,7795,5575,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1444,Remanufacturing Intermediate Cost Savings Share by ISIC Code,11655,4943,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1445,Direct Production Cost Savings due to Remanufacturing by Industry Category,9480,5652,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1446,1441,1229,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1447,1442,93,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1448,1443,63,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1449,1444,840,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1450,1445,173,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1451,Remanufactured Product Sales by Industry Category,8005,10477,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+1,1452,1359,1451,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,1453,0,7745,10640,885,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Remanufacturing Cuts in Supplier Purchases
+10,1454,RMIpDoS Remanufacturing Material Inputs per Dollar of Sales,7485,10765,75,33,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1455,BAU Domestic Content Share of Consumption by ISIC Code from Exogenous Data,8005,10765,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1456,Remanufactured Product Sales by Industry Category,7225,10880,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1457,Material Purchases Avoided by Remanufacturing by ISIC Code,7485,10880,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1458,Change in Supplier Output due to Remanufacturing by ISIC Code,8005,10880,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1459,Percent Change in Production due to Remanufacturing Supplier Savings,8265,10880,75,40,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1460,Manufactured Inputs per Dollar of Output by ISIC Code,7745,10995,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1461,TIOT Total Input Output Table,7745,11110,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1462,BAU Output by ISIC Code by Year,8265,10995,75,30,8,2,0,19,-1,0,0,0,128-128-128,192-192-192,||I|128-128-128,0,0,0,0,0,0
+1,1463,1456,1457,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1464,1454,1457,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1465,1460,1457,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1466,1460,1458,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1467,1461,1460,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1468,1461,1458,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1469,1457,1458,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1470,1455,1458,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1471,1458,1459,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1472,1462,1459,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1473,Percent Change in Production due to Remanufacturing Supplier Savings,8330,5640,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1474,1473,63,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1475,New Product Purchases Displaced by Remanufacturing,9735,10017,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1476,Domestic Share of BAU Domestic Purchases of Nonenergy Products,9735,10132,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1477,RDR Remanufacturing Displacement Ratio,10165,10017,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,1478,1475,1398,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1479,1476,1398,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1480,1477,1423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *District Heating
@@ -116162,6 +116823,16 @@ With the offset switched off the pay change stays at zero, so every offset term 
 1,924,923,21,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,925,Change in Domestic Compensation due to Labor Market Offset by ISIC Code,4246,-139,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,926,925,22,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,927,Remanufacturing Intermediate Cost Savings Share by ISIC Code,165,-187,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,928,Direct Production Cost Savings due to Remanufacturing by Industry Category,2110,-268,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,929,Change in Supplier Output due to Remanufacturing by ISIC Code,-20,720,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,930,Material Purchases Avoided by Remanufacturing by ISIC Code,2307,-625,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,931,927,624,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,932,928,632,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,933,929,18,1,0,0,0,0,128,0,-1--1--1,,1|(-200,560)|
+1,934,930,134,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,935,930,135,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,936,132,134,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Macroeconomic Feedbacks
