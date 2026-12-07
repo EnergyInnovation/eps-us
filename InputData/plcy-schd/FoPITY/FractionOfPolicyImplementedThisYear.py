@@ -13430,7 +13430,7 @@ if CheckForScheduleErrors() == 0:
 
 # NOTE (2026-11-18): inserted 'indst chemicals abatement payment','bio feedstock' right after the electrified heat
 # element (the payment schedule is read by position in Chemicals Abatement Option order), and appended
-# 'indst chemicals bio feedstock' for 'Fraction of Chemicals Diffuse Feedstock CO2 Avoided by Bio Feedstock'.
+# 'indst chemicals bio feedstock' for 'Bio Content Share of Chemicals Fossil Feedstock' (named 'Fraction of Chemicals Diffuse Feedstock CO2 Avoided by Bio Feedstock' until 2026-12).
 # Schedules copy the clean-materials levers.
 
 # NOTE (2026-11-18): inserted 'indst chemicals abatement payment','recycled feedstock' after the bio feedstock element
