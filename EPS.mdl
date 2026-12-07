@@ -8974,6 +8974,17 @@ BAU Employee Compensation by ISIC Code by Year[ISIC Code]=
 	~	$
 	~		|
 
+BAU Employment after Productivity Effects by ISIC Code[ISIC Code]=
+	BAU Employment by ISIC Code by Year[ISIC Code]
+	/ (1 + LPGRbIC Labor Productivity Growth Rate by ISIC Code[ISIC Code])^(Dimensionless Time\
+		 - Initial Time Dimensionless)
+	~	jobs
+	~	No-policy jobs counted the same way as the policy job changes, which are \
+		divided by the same productivity factor. This is smaller than BEaCP BAU \
+		Number of Employees, so job changes should be compared with this total, \
+		not with that one.
+	|
+
 BAU Employment by ISIC Code by Year[ISIC Code]=
 	BEbIC BAU Employment by ISIC Code[ISIC Code]
 	* (1 + BAU Percent Change in Employment and EE Compensation by ISIC Code[ISIC Code])
@@ -23656,6 +23667,15 @@ BEEEfEPS Boolean Exclude Elec Exports from Elec Portfolio Stds[Clean Elec Requir
 	~	Dmnl [0,1,1]
 	~		|
 
+BELMO Boolean Enable Labor Market Offset=
+	GET DIRECT CONSTANTS(
+	   'InputData/ctrl-settings/BELMO/BELMO.csv',
+	   ',',
+	   'B2*'
+	)
+	~	Dmnl [0,1,1]
+	~		|
+
 Below Standard Clinker Capacity Forced to Decide by Pathway[Cement Production Pathway\
 		]=
 	Fraction of Below Standard Clinker Capacity Forced to Decide Each Year This Year
@@ -27548,6 +27568,16 @@ Buildings Subtotal Change in Capital Expenditures=
 Buildings Subtotal Change in Tax Revenues=
 	SUM(Change in Buildings Fuel Taxes Paid[Building Type!,Building Fuel!])
 	~	$
+	~		|
+
+BUR BAU Unemployment Rate:INTERPOLATE::=
+	GET DIRECT DATA(
+	   'InputData/io-model/BUR/BUR.csv',
+	   ',',
+	   '1',
+	   'B2'
+	)
+	~	Dmnl
 	~		|
 
 BUTYGV Boolean Use Twenty Year GWP Values=
@@ -32230,6 +32260,16 @@ Change in District Heating Pollutant Emissions[Pollutant]=
 	~		~	:SUPPLEMENTARY 
 	|
 
+Change in Domestic Compensation due to Labor Market Offset by ISIC Code[ISIC Code]=
+	QUANTUM(
+	  Change in Domestic Jobs due to Labor Market Offset by ISIC Code[ISIC Code]
+	  * Within Industry Compensation per Employed Person[ISIC Code],
+	
+	  QSfCF Quantization Size for Cash Flows
+	)
+	~	$
+	~		|
+
 Change in Domestic Consumption of Nonenergy Products[Industry Category]=
 	Change in Domestic Output by ISIC Code[Industry Category ISIC Code]
 	+ Change in Imports of Nonenergy Products[Industry Category]
@@ -32248,6 +32288,7 @@ Change in Domestic Employee Compensation by ISIC Code[Target ISIC Code]=
 	Direct Change in Domestic Compensation by ISIC Code[Target ISIC Code]
 	+ Indirect Change in Domestic Compensation by ISIC Code[Target ISIC Code]
 	+ Induced Change in Domestic Compensation by ISIC Code[Target ISIC Code]
+	+ Change in Domestic Compensation due to Labor Market Offset by ISIC Code[Target ISIC Code]
 	~	$
 	~		|
 
@@ -32262,6 +32303,7 @@ Change in Domestic Jobs after Productivity Effects by ISIC Code[ISIC Code]=
 	+ Indirect Change in Domestic Jobs after Productivity Effects by ISIC Code[ISIC Code\
 		]
 	+ Induced Change in Domestic Jobs after Productivity Effects by ISIC Code[ISIC Code]
+	+ Change in Domestic Jobs due to Labor Market Offset by ISIC Code[ISIC Code]
 	~	jobs
 	~		|
 
@@ -32297,6 +32339,23 @@ Change in Domestic Jobs by Union Status[nonunion]=
 	)
 	~	jobs
 	~		|
+
+Change in Domestic Jobs due to Labor Market Offset by ISIC Code[ISIC Code] :EXCEPT: [Fossil and Energy Utility ISIC Code\
+		]=
+	QUANTUM(
+	  Percent Change in Nonenergy Output due to Labor Market Offset
+	  * BAU Employment after Productivity Effects by ISIC Code[ISIC Code],
+	
+	  Quantization Size for Jobs
+	) ~~|
+Change in Domestic Jobs due to Labor Market Offset by ISIC Code[Fossil and Energy Utility ISIC Code\
+		]=
+	0
+	~	jobs
+	~	The offset is spread over every industry except the energy producers, \
+		because energy industry jobs and value added follow physical energy \
+		delivery.
+	|
 
 Change in Domestic Output by ISIC Code[ISIC Code] :EXCEPT: [Fossil and Energy Utility ISIC Code\
 		]=
@@ -32347,6 +32406,21 @@ Change in Domestic Value Added by ISIC Code[Target ISIC Code]=
 	Direct Change in Domestic Value Added by ISIC Code[Target ISIC Code]
 	+ Indirect Change in Domestic Value Added by ISIC Code[Target ISIC Code]
 	+ Induced Change in Domestic Value Added by ISIC Code[Target ISIC Code]
+	+ Change in Domestic Value Added due to Labor Market Offset by ISIC Code[Target ISIC Code]
+	~	$
+	~		|
+
+Change in Domestic Value Added due to Labor Market Offset by ISIC Code[ISIC Code] :EXCEPT: [Fossil and Energy Utility ISIC Code\
+		]=
+	QUANTUM(
+	  Percent Change in Nonenergy Output due to Labor Market Offset
+	  * BAU Value Added by ISIC Code by Year[ISIC Code],
+	
+	  QSfCF Quantization Size for Cash Flows
+	) ~~|
+Change in Domestic Value Added due to Labor Market Offset by ISIC Code[Fossil and Energy Utility ISIC Code\
+		]=
+	0
 	~	$
 	~		|
 
@@ -47359,6 +47433,7 @@ Gross Domestic Product Excluding Most Direct Impacts by ISIC Code[ISIC Code]=
 		[ISIC Code]
 	  + Induced Change in Domestic Value Added by ISIC Code[ISIC Code]
 	  + Direct Change in Domestic Value Added Due to Buy In Region Policy[ISIC Code]
+	  + Change in Domestic Value Added due to Labor Market Offset by ISIC Code[ISIC Code]
 	)
 	~	$
 	~		|
@@ -54025,6 +54100,16 @@ ISIC Code:
 	~	
 	~		|
 
+Jobs Offset Elsewhere=
+	LMPR Employer Response to Pay
+	* Pay Change due to Labor Market Pressure
+	* SUM(BAU Employment after Productivity Effects by ISIC Code[ISIC Code!])
+	~	jobs
+	~	Higher pay makes employers across the economy want fewer workers. This is \
+		the part of a net job gain that is lost in other industries (or, when pay \
+		falls, the part of a net job loss that is made up there).
+	|
+
 Kept Online Capacity Pool due to Predicted Capacity Payment[Electricity Source]= INTEG\
 		 (
 	Change in Kept Online Capacity Pool due to Predicted Capacity Payment[Electricity Source\
@@ -54072,6 +54157,23 @@ kWh per MWh=
 	1000
 	~	(kW*hr)/(MW*hr)
 	~		|
+
+Labor Market Pay Feedback Strength=
+	LMPR Pay Response to Unemployment
+	* (LMPR Employer Response to Pay + LMPR Workforce Response to Pay)
+	* ZIDZ(
+	  1 - Unemployment Rate,
+	
+	  MAX(
+	    Unemployment Rate,
+	
+	    MIN(LMPR Minimum Unemployment Rate, BUR BAU Unemployment Rate)
+	  )
+	)
+	~	Dmnl
+	~	How much a rise in pay lowers its own target, through fewer jobs and a \
+		larger labor force. It grows as unemployment falls.
+	|
 
 Land Area Newly Affected by Policy[Land Use Policy]=
 	PLANAbPiaSY Potential Land Area Newly Affected by Policy in a Single Year[Land Use Policy\
@@ -55847,6 +55949,51 @@ LFHVM Load Factor Hourly Variance Multiplier[Electricity Timeslice,Sectors]=
 	   'B2'
 	)
 	~	Dmnl
+	~		|
+
+LMPR Workforce Response to Pay=
+	GET DIRECT CONSTANTS(
+	   'InputData/io-model/LMPR/LMPR.csv',
+	   ',',
+	   'B4'
+	)
+	~	Dmnl
+	~		|
+
+LMPR Pay Response to Unemployment=
+	GET DIRECT CONSTANTS(
+	   'InputData/io-model/LMPR/LMPR.csv',
+	   ',',
+	   'B2'
+	)
+	~	Dmnl
+	~		|
+
+LMPR Minimum Unemployment Rate=
+	GET DIRECT CONSTANTS(
+	   'InputData/io-model/LMPR/LMPR.csv',
+	   ',',
+	   'B5'
+	)
+	~	Dmnl
+	~		|
+
+LMPR Employer Response to Pay=
+	GET DIRECT CONSTANTS(
+	   'InputData/io-model/LMPR/LMPR.csv',
+	   ',',
+	   'B3'
+	)
+	~	Dmnl
+	~		|
+
+LMAT Labor Market Adjustment Time=
+	GET DIRECT CONSTANTS(
+	   'InputData/io-model/LMAT/LMAT.csv',
+	   ',',
+	   'B2'
+	)
+	~	Year
 	~		|
 
 Loading Multiplier from Absorbed Travel[Vehicle Type,Cargo Type]=
@@ -59639,6 +59786,23 @@ Net CCS Cost per Unit New Blue Hydrogen Production=
 	~	$/BTU
 	~		|
 
+Net Change in Labor Demand=
+	SUM(
+	  Direct Change in Domestic Jobs after Productivity Effects by ISIC Code[ISIC Code!]
+	  + Indirect Change in Domestic Jobs after Productivity Effects by ISIC Code[ISIC Code\
+		!]
+	  + Induced Change in Domestic Jobs after Productivity Effects by ISIC Code[ISIC Code\
+		!]
+	)
+	~	jobs
+	~		|
+
+Net Change in Employment=
+	Net Change in Labor Demand
+	- Jobs Offset Elsewhere
+	~	jobs
+	~		|
+
 Net Clean Production Premium Cost by Industry[Industry Category]=
 	Clean Production Premium Paid by Buying Industry[Industry Category]
 	- Clean Production Premium Received by Industry[Industry Category]
@@ -63193,6 +63357,12 @@ Output Change in Interest Paid on National Debt=
 	~		~	:SUPPLEMENTARY 
 	|
 
+Output Change in Labor Demand=
+	Net Change in Labor Demand
+	~	jobs
+	~		~	:SUPPLEMENTARY
+	|
+
 Output Change in Liquid Biofuels Export Revenue=
 	(Change in Energy Export Revenue including Electricity[biofuel gasoline]
 	  + Change in Energy Export Revenue including Electricity[biofuel diesel])
@@ -66052,6 +66222,12 @@ Output Transportation Sector Fuel Used by Vehicle Type[Vehicle Type,Cargo Type]=
 	~		~	:SUPPLEMENTARY 
 	|
 
+Output Unemployment Rate=
+	Unemployment Rate
+	~	Dmnl
+	~		~	:SUPPLEMENTARY
+	|
+
 Output Vehicles in Millions[Vehicle Type,Cargo Type,Vehicle Technology]=
 	Vehicles[Vehicle Type,Cargo Type,Vehicle Technology]
 	/ Vehicles per Million Vehicles
@@ -66142,6 +66318,15 @@ PAC Payback Acceptance Curve[Measure Set](
 	))
 	~	Dmnl
 	~		|
+
+Pay Change due to Labor Market Pressure= INTEG (
+	Rate of Change in Pay due to Labor Market Pressure,
+		0)
+	~	Dmnl
+	~	The change in pay is used only as the signal that moves hiring and the \
+		labor force. It is not added to anyone's income, because the model has no \
+		prices for it to be measured against.
+	|
 
 Payment Period for Decommissioning Costs=
 	3
@@ -67938,6 +68123,12 @@ Percent Change in Infant Deaths by Demographic Trait[demographic trait excluding
 	~	Dmnl
 	~		|
 
+Percent Change in Labor Force due to Pay Response=
+	LMPR Workforce Response to Pay
+	* Pay Change due to Labor Market Pressure
+	~	Dmnl
+	~		|
+
 Percent Change in Nonenergy Industry Domestic Production due to Change in Passthrough Expenses\
 		[Industry Category]=
 	-Percent of Purchases of Domestically Produced Goods Shifted to Purchases of Imports\
@@ -67966,6 +68157,17 @@ Percent Change in Nonenergy Industry Product Demand due to Change in Passthrough
 		gap*elasticity: identical for small cost changes, bounded for large ones. \
 		The MAX guards the base of the power against zero or negative cost ratios.
 	|
+
+Percent Change in Nonenergy Output due to Labor Market Offset=
+	- ZIDZ(
+	  Jobs Offset Elsewhere,
+	
+	  SUM(BAU Employment after Productivity Effects by ISIC Code[ISIC Code!])
+	  - SUM(BAU Employment after Productivity Effects by ISIC Code[Fossil and Energy Utility ISIC Code\
+		!])
+	)
+	~	Dmnl
+	~		|
 
 Percent Change in Nonfuel Domestic Sales due to Policies[Industry Category] :EXCEPT: \
 		[energy industries within industry category],[agriculture and forestry 01T03]=
@@ -71749,6 +71951,28 @@ Range Anxiety Shadow Cost=
 	* (1 - Reduce EV Range Anxiety This Year)
 	~	$/vehicle
 	~		|
+
+Rate of Change in Pay due to Labor Market Pressure=
+	IF THEN ELSE(
+	  BELMO Boolean Enable Labor Market Offset > 0,
+	
+	  (
+	    Target Pay Change due to Labor Market Pressure
+	    - Pay Change due to Labor Market Pressure
+	  )
+	  / MAX(
+	    LMAT Labor Market Adjustment Time,
+	
+	    One Year * (1 + Labor Market Pay Feedback Strength)
+	  ),
+	
+	  0
+	)
+	~	1/Year
+	~	The adjustment time is held to at least one year plus the feedback \
+		strength, in years. A shorter time would make the pay change overshoot \
+		its resting point and swing from year to year.
+	|
 
 Raw BAU Industrial Energy Intensity in Electricity Equivalent[Industry Category]=
 	ZIDZ(
@@ -78977,6 +79201,27 @@ Target ISIC Code:
 	~	
 	~		|
 
+Target Pay Change due to Labor Market Pressure=
+	- LMPR Pay Response to Unemployment
+	* LN(
+	  XIDZ(
+	    MAX(
+	      Unemployment Rate,
+	
+	      MIN(LMPR Minimum Unemployment Rate, BUR BAU Unemployment Rate)
+	    ),
+	
+	    BUR BAU Unemployment Rate,
+	
+	    1
+	  )
+	)
+	~	Dmnl
+	~	Pay responds to the logarithm of the unemployment rate, so the response \
+		grows steeply as unemployment gets low. The minimum unemployment rate must \
+		be above zero.
+	|
+
 Target Percent Change in Hydrogen Exports[Hydrogen Export Grade]=
 	ZIDZ(
 	  Hydrogen Export Attractiveness Ratio[Hydrogen Export Grade],
@@ -83330,6 +83575,29 @@ Uncredited Binding Hour Bid Electricity Capacity Factors for Reliability by Plan
 	~	Dmnl
 	~		|
 
+Unemployment Rate=
+	MAX(
+	  0,
+	
+	  BUR BAU Unemployment Rate
+	  - (1 - BUR BAU Unemployment Rate)
+	  * (
+	    ZIDZ(
+	      Net Change in Employment,
+	
+	      SUM(BAU Employment after Productivity Effects by ISIC Code[ISIC Code!])
+	    )
+	    - Percent Change in Labor Force due to Pay Response
+	  )
+	  / (1 + Percent Change in Labor Force due to Pay Response)
+	)
+	~	Dmnl
+	~	Unemployment is the labor force minus employment, as a share of the labor \
+		force. Written as the no-policy rate plus the effect of the changes in \
+		employment and in the labor force, so that it equals the no-policy rate \
+		exactly when neither has changed.
+	|
+
 Union Status:
 	union,
 	nonunion
@@ -85903,6 +86171,7 @@ S
 12,79,0,176,1596,105,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Clean Heat Credit Eligibility by Industry
 10,80,Industry Eligibility for Clean Heat Credits,176,1723,75,27,8,3,0,4,0,0,0,0,-1--1--1,128-192-0,|||0-0-0,0,0,0,0,0,0
+10,81,BELMO Boolean Enable Labor Market Offset,1295,795,75,30,8,131,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Policy Implementation Schedule
@@ -115774,6 +116043,125 @@ Supply-chain expansion uses a price-free demand vector: energy ISICs enter as ph
 1,811,810,238,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,812,Change in Hydrogen Sector Carbon Tax Rebate due to CCS,-4340,1328,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,813,812,238,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+12,814,0,-3956,2602,3955,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
+Labor Market Offset
+12,815,0,-7286,2752,625,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Measuring the Change in Unemployment
+10,816,Net Change in Labor Demand,-7546,3009,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,817,Net Change in Employment,-7286,3009,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,818,Unemployment Rate,-7026,3009,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,819,BUR BAU Unemployment Rate,-7156,2871,75,19,8,3,0,4,0,0,0,0,-1--1--1,192-128-192,|||0-0-0,0,0,0,0,0,0
+10,820,BAU Employment after Productivity Effects by ISIC Code,-7026,3147,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,821,Output Unemployment Rate,-6766,3078,75,19,8,3,0,4,0,0,0,0,-1--1--1,255-192-128,|||0-0-0,0,0,0,0,0,0
+10,822,Output Change in Labor Demand,-7546,3147,75,19,8,3,0,4,0,0,0,0,-1--1--1,255-192-128,|||0-0-0,0,0,0,0,0,0
+10,823,BAU Employment by ISIC Code by Year,-7026,3204,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,824,LPGRbIC Labor Productivity Growth Rate by ISIC Code,-7286,3147,75,26,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,825,Dimensionless Time,-7156,3089,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,826,Initial Time Dimensionless,-7286,3204,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,827,Direct Change in Domestic Jobs after Productivity Effects by ISIC Code,-7546,2894,75,33,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,828,Indirect Change in Domestic Jobs after Productivity Effects by ISIC Code,-7806,3009,75,33,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,829,Induced Change in Domestic Jobs after Productivity Effects by ISIC Code,-7806,2894,75,33,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,830,Jobs Offset Elsewhere,-7286,2951,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,831,Percent Change in Labor Force due to Pay Response,-6896,2951,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,832,816,822,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,833,816,817,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,834,819,818,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,835,817,818,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,836,820,818,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,837,818,821,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,838,823,820,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,839,824,820,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,840,825,820,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,841,826,820,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,842,827,816,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,843,828,816,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,844,829,816,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,845,830,817,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,846,831,818,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,847,0,-5506,2752,935,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Offsetting Job Changes through a Pay Response
+12,848,0,-6261,3296,150,48,8,135,0,4,-1,0,0,0,-1--1--1,255-255-128,|||0-0-0,0,0,0,0,0,0
+This follows the chain in the E3ME model: lower unemployment raises pay; higher pay lowers hiring across the economy and draws more people into the labor force. The pay change is a signal only and is not added to incomes.
+10,849,Target Pay Change due to Labor Market Pressure,-6066,3101,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,850,LMPR Pay Response to Unemployment,-6196,2963,75,19,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,851,LMPR Minimum Unemployment Rate,-5936,2963,75,19,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,852,Jobs Offset Elsewhere,-4974,3020,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,853,Percent Change in Labor Force due to Pay Response,-4974,3181,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,854,LMPR Employer Response to Pay,-4974,2882,75,19,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,855,LMPR Workforce Response to Pay,-4974,3319,75,19,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,856,Labor Market Pay Feedback Strength,-5663,3296,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,857,LMAT Labor Market Adjustment Time,-5507,2951,75,19,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,858,Pay Change due to Labor Market Pressure,-5364,3101,75,30,3,3,0,0,0,0,0,0,0,0,0,0,0,0
+12,859,48,-5773,3101,10,8,0,3,0,0,-1,0,0,0,0,0,0,0,0,0
+1,860,862,858,4,0,0,22,0,0,0,-1--1--1,,1|(-5551,3101)|
+1,861,862,859,100,0,0,22,0,0,0,-1--1--1,,1|(-5718,3101)|
+11,862,0,-5663,3101,6,8,34,3,0,0,1,0,0,0,0,0,0,0,0,0
+10,863,Rate of Change in Pay due to Labor Market Pressure,-5663,3139,75,26,40,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,864,LMPR Pay Response to Unemployment,-6092,3417,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,865,LMPR Employer Response to Pay,-5806,3417,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,866,LMPR Workforce Response to Pay,-5520,3417,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,867,Unemployment Rate,-5975,3302,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,868,LMPR Minimum Unemployment Rate,-5234,3417,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,869,BUR BAU Unemployment Rate,-5351,3302,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,870,BELMO Boolean Enable Labor Market Offset,-5728,2951,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,871,One Year,-5923,3210,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,872,BAU Employment after Productivity Effects by ISIC Code,-4675,3020,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,873,Pay Change due to Labor Market Pressure,-5403,3196,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,874,BUR BAU Unemployment Rate,-6066,2871,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+1,875,850,849,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,876,851,849,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,877,849,863,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,878,857,863,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,879,856,863,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,880,854,852,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,881,858,852,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,882,855,853,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,883,858,853,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,884,864,856,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,885,865,856,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,886,866,856,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,887,867,856,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,888,868,856,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,889,869,856,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,890,870,863,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,891,871,863,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,892,872,852,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,893,873,863,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,894,867,849,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,895,874,849,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,896,0,-3816,2752,534,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Spreading the Offset across Industries
+12,897,0,-3985,3257,150,41,8,135,0,4,-1,0,0,0,-1--1--1,255-255-128,|||0-0-0,0,0,0,0,0,0
+With the offset switched off the pay change stays at zero, so every offset term is zero and results are unchanged. The offset is a same-percent change in output across all industries except energy producers.
+10,898,Percent Change in Nonenergy Output due to Labor Market Offset,-3985,3073,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,899,Change in Domestic Jobs due to Labor Market Offset by ISIC Code,-3673,2993,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,900,Change in Domestic Value Added due to Labor Market Offset by ISIC Code,-3673,3154,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,901,Change in Domestic Compensation due to Labor Market Offset by ISIC Code,-3387,2993,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,902,Jobs Offset Elsewhere,-3985,3016,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,903,BAU Employment after Productivity Effects by ISIC Code,-4245,3073,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,904,BAU Employment after Productivity Effects by ISIC Code,-3673,2878,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,905,Quantization Size for Jobs,-3933,2878,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,906,BAU Value Added by ISIC Code by Year,-3673,3269,75,26,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,907,QSfCF Quantization Size for Cash Flows,-3933,3154,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,908,Within Industry Compensation per Employed Person,-3387,2878,75,26,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,909,QSfCF Quantization Size for Cash Flows,-3387,3108,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,910,898,899,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,911,898,900,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,912,899,901,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,913,902,898,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,914,903,898,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,915,904,899,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,916,905,899,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,917,906,900,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,918,907,900,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,919,908,901,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,920,909,901,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,921,Change in Domestic Jobs due to Labor Market Offset by ISIC Code,3650,-139,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,922,921,24,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,923,Change in Domestic Value Added due to Labor Market Offset by ISIC Code,3961,-139,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,924,923,21,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,925,Change in Domestic Compensation due to Labor Market Offset by ISIC Code,4246,-139,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,926,925,22,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Macroeconomic Feedbacks
@@ -115881,6 +116269,8 @@ Therefore, we do not need any structure here to calculate VAT on indirect and in
 1,85,84,28,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,86,Export Backing Share by Fuel,991,678,55,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,87,86,19,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,88,Change in Domestic Value Added due to Labor Market Offset by ISIC Code,387,736,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,89,88,1,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Cost Outputs
