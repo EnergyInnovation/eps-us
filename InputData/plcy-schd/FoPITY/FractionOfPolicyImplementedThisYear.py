@@ -12995,6 +12995,9 @@ PolicyElements = (
     ("Schedule 1",(2025,0),(2026,0),(2050,1)),
     ("Schedule 2",(2025,0),(2026,0),(2029,0),(2035,1),(2050,1)),
   ),
+  (("cross CCS storage capacity"),
+    ("Schedule 1",(2025,0),(2026,0),(2050,1)),
+  ),
 )
 
 
@@ -13456,3 +13459,5 @@ if CheckForScheduleErrors() == 0:
 # raw meal' right after 'indst cement intensity standard', for the levers 'Minimum Blended Cement Share', 'Additional
 # Non Clinker Content of Portland Cement' and 'Fraction of Limestone in Raw Meal Replaced by Non Carbonate Materials'.
 # Schedules copy the other cement levers: Schedule 1 linear 2026-2050, Schedule 2 2029-2035, others fall back to Schedule 1.
+# NOTE (2026-12-07): appended 'cross CCS storage capacity' (one element, for 'Additional CO2 Storage Injection
+# Capacity'). Schedule 1 only, linear 2026-2050, like the other single-element capacity and subsidy levers.
