@@ -29427,6 +29427,15 @@ CCTS Cement CCfD Two Sided Share=
 	~	Dmnl [0,1]
 	~		|
 
+CCTSS Chemicals CCfD Two Sided Share=
+	GET DIRECT CONSTANTS(
+	   'InputData/indst/_chemicals/CCTSS/CCTSS.csv',
+	   ',',
+	   'B2'
+	)
+	~	Dmnl [0,1]
+	~		|
+
 CCUP Carbonatable CO2 per Ton of Clinker by Pathway[Cement Production Pathway]=
 	GET DIRECT CONSTANTS(
 	   'InputData/indst/_cement/CCUP/CCUP-potential.csv',
@@ -35752,11 +35761,28 @@ Chemicals Abatement Payment Is Contract for Difference=
 	0
 	~	Dmnl [0,1,1]
 	~	0 = the chemicals abatement payment is a flat amount per ton (a production \
-		credit or a grant per ton). 1 = it is a one-sided carbon contract for \
-		difference: the payment is the strike price minus the carbon price the \
-		plant would otherwise pay, never below zero. Either way it is paid on \
-		every converted ton every year, with no fixed contract term and no strike \
-		locked at signing.
+		credit or a grant per ton), paid on every converted ton every year. 1 = \
+		it is a carbon contract for difference: each year's newly converted \
+		plants sign at that year's strike while the strike is above the carbon \
+		price they face, and are paid the strike minus the carbon price for \
+		Chemicals CCfD Contract Length years. CCTSS sets whether contracts pay \
+		back when the carbon price passes the strike.
+	|
+
+Chemicals Abatement Payment Paid per Ton CO2 Avoided[Chemicals Abatement Option]=
+	IF THEN ELSE(
+	  Chemicals Abatement Payment Is Contract for Difference > 0,
+	  Chemicals CCfD Payment per Contracted Ton CO2[Chemicals Abatement Option]
+	  * ZIDZ(
+	      Chemicals CCfD Fraction under Contract Including This Year[Chemicals Abatement Option\
+		],
+	      Chemicals Abatement Option Converted Fraction Including This Year[Chemicals Abatement Option\
+		]
+	    ),
+	  Chemicals Abatement Payment Received per Ton CO2[Chemicals Abatement Option]
+	)
+	~	$/metric ton CO2e
+	~	Averaged over all converted tons, including those without a contract.
 	|
 
 Chemicals Abatement Payment per Ton CO2[Chemicals Abatement Option]=
@@ -35764,10 +35790,13 @@ Chemicals Abatement Payment per Ton CO2[Chemicals Abatement Option]=
 	~	output currency unit/metric ton CO2e [0,300,5]
 	~	Government payment per ton of process CO2 avoided by each chemicals \
 		abatement option (hydrogen injection into syngas, electrified cracker \
-		heat), paid on mandated and cost-driven conversions alike. With the \
-		contract for difference switch on, this is the strike price. Stacks with \
-		any hydrogen production credit on the injected hydrogen and with the clean \
-		heat investment credit on the electrified heat capital.
+		heat, bio feedstock, recycled feedstock), paid on mandated and \
+		cost-driven conversions alike. With the contract for difference switch \
+		on, this is the strike price, and the policy schedule sets the share of \
+		newly converted plants that sign a contract instead of scaling the \
+		price. Stacks with any hydrogen production credit on the injected \
+		hydrogen and with the clean heat investment credit on the electrified \
+		heat capital.
 	|
 
 Chemicals Abatement Payment per Ton CO2 in Dollars[Chemicals Abatement Option]=
@@ -35790,22 +35819,29 @@ Chemicals Abatement Payment Received per Ton CO2[Chemicals Abatement Option]=
 	IF THEN ELSE(
 	  Chemicals Abatement Payment Is Contract for Difference > 0,
 	  MAX(0,
-	    Chemicals Abatement Payment per Ton CO2 This Year[Chemicals Abatement Option]
-	    - Chemicals Process CO2 Carbon Price),
+	    Chemicals Abatement Payment per Ton CO2 in Dollars[Chemicals Abatement Option]
+	    - Chemicals Process CO2 Carbon Price)
+	  * Chemicals CCfD Share of Newly Converted Fraction Contracted This Year[Chemicals Abatement Option\
+		]
+	  * Chemicals CCfD Share of Payment Value over Contract Term[Chemicals Abatement Option\
+		],
 	  Chemicals Abatement Payment per Ton CO2 This Year[Chemicals Abatement Option]
 	)
 	~	$/metric ton CO2e
-	~		|
+	~	The value a converting plant counts against its costs. With the contract \
+		switch on, this is the contract's expected value, not the amount paid \
+		this year.
+	|
 
 Chemicals Abatement Payments Paid=
 	(
-	  Chemicals Abatement Payment Received per Ton CO2[hydrogen injection]
+	  Chemicals Abatement Payment Paid per Ton CO2 Avoided[hydrogen injection]
 	  * Chemicals Syngas Vent CO2 Avoided by Hydrogen Injection
-	  + Chemicals Abatement Payment Received per Ton CO2[electrified heat]
+	  + Chemicals Abatement Payment Paid per Ton CO2 Avoided[electrified heat]
 	  * Chemicals Stack CO2 Freed from Furnaces by Electrified Heat
-	  + Chemicals Abatement Payment Received per Ton CO2[bio feedstock]
+	  + Chemicals Abatement Payment Paid per Ton CO2 Avoided[bio feedstock]
 	  * Chemicals Bio Feedstock CO2 Credited
-	  + Chemicals Abatement Payment Received per Ton CO2[recycled feedstock]
+	  + Chemicals Abatement Payment Paid per Ton CO2 Avoided[recycled feedstock]
 	  * MAX(0, Chemicals Recycled Feedstock Net CO2 Credited)
 	)
 	* (1 + Percent Change in Production due to Policies[chemicals 20])
@@ -35893,6 +35929,155 @@ Chemicals Biomass Feedstock Added for Bio Feedstock=
 	* BpUFFR Biomass per Unit Fossil Feedstock Replaced
 	~	BTU
 	~		|
+
+Chemicals CCfD Average Contracted Strike Price[Chemicals Abatement Option]=
+	ZIDZ(
+	  Chemicals CCfD Contracted Strike Value[Chemicals Abatement Option]
+	  + (Chemicals CCfD Strike Value Entering Contracts[Chemicals Abatement Option]
+	     - Chemicals CCfD Strike Value Leaving Contracts[Chemicals Abatement Option])
+	    * One Year,
+	  Chemicals CCfD Fraction under Contract Including This Year[Chemicals Abatement Option]
+	)
+	~	$/metric ton CO2e
+	~	Averages over the contracts paid this year, each at the strike it signed \
+		at.
+	|
+
+Chemicals CCfD Contract Length=
+	15
+	~	years [5,25,1]
+	~	15 in Germany's climate protection contracts and the Dutch SDE++.
+	|
+
+Chemicals CCfD Contracted Strike Value[Chemicals Abatement Option]= INTEG (
+	Chemicals CCfD Strike Value Entering Contracts[Chemicals Abatement Option]
+	- Chemicals CCfD Strike Value Leaving Contracts[Chemicals Abatement Option],
+	0)
+	~	$/metric ton CO2e
+	~	Each contract's strike times the fraction of process CO2 it covers, summed \
+		over contracts in force at the start of the year.
+	|
+
+Chemicals CCfD Discount Rate[hydrogen injection]=
+	Financing Interest Rate by Industry[chemicals 20,hydrogen if,other processes] ~~|
+Chemicals CCfD Discount Rate[electrified heat]=
+	Financing Interest Rate by Industry[chemicals 20,electricity if,heat above 1000 C] ~~|
+Chemicals CCfD Discount Rate[bio feedstock]=
+	Financing Interest Rate by Industry[chemicals 20,biomass if,other processes] ~~|
+Chemicals CCfD Discount Rate[recycled feedstock]=
+	Financing Interest Rate by Industry[water and waste 36T39,biomass if,other processes]
+	~	Dmnl
+	~	The rate each option's capital cost is annualized at.
+	|
+
+Chemicals CCfD Fraction Entering Contracts[Chemicals Abatement Option]=
+	IF THEN ELSE(
+	  Chemicals Abatement Payment Is Contract for Difference > 0
+	  :AND: Chemicals Abatement Payment per Ton CO2 in Dollars[Chemicals Abatement Option]
+	    > Chemicals Process CO2 Carbon Price,
+	  Chemicals Abatement Option Conversion Rate[Chemicals Abatement Option]
+	  * Chemicals CCfD Share of Newly Converted Fraction Contracted This Year[Chemicals Abatement Option],
+	  0)
+	~	1/Year
+	~	Plants sign only while the strike is above the carbon price they face.
+	|
+
+Chemicals CCfD Fraction Leaving Contracts[Chemicals Abatement Option]=
+	DELAY FIXED(
+	  Chemicals CCfD Fraction Entering Contracts[Chemicals Abatement Option],
+	  Chemicals CCfD Contract Length,
+	  0)
+	~	1/Year
+	~		|
+
+Chemicals CCfD Fraction under Contract[Chemicals Abatement Option]= INTEG (
+	Chemicals CCfD Fraction Entering Contracts[Chemicals Abatement Option]
+	- Chemicals CCfD Fraction Leaving Contracts[Chemicals Abatement Option],
+	0)
+	~	Dmnl
+	~		|
+
+Chemicals CCfD Fraction under Contract Including This Year[Chemicals Abatement Option]=
+	Chemicals CCfD Fraction under Contract[Chemicals Abatement Option]
+	+ (Chemicals CCfD Fraction Entering Contracts[Chemicals Abatement Option]
+	   - Chemicals CCfD Fraction Leaving Contracts[Chemicals Abatement Option])
+	  * One Year
+	~	Dmnl
+	~		|
+
+Chemicals CCfD Payment per Contracted Ton CO2[Chemicals Abatement Option]=
+	IF THEN ELSE(
+	  Chemicals CCfD Fraction under Contract Including This Year[Chemicals Abatement Option] > 0,
+	  MAX(0,
+	    Chemicals CCfD Average Contracted Strike Price[Chemicals Abatement Option]
+	    - Chemicals Process CO2 Carbon Price)
+	  + CCTSS Chemicals CCfD Two Sided Share
+	  * MIN(0,
+	    Chemicals CCfD Average Contracted Strike Price[Chemicals Abatement Option]
+	    - Chemicals Process CO2 Carbon Price),
+	  0)
+	~	$/metric ton CO2e
+	~	Negative when two-sided contracts pay back the excess.
+	|
+
+Chemicals CCfD Share of Newly Converted Fraction Contracted This Year[Chemicals Abatement Option]=
+	VECTOR ELM MAP(
+	    Selected Policy Implementation Schedule[indst chemicals abatement payment X hydrogen injection],
+	    (Chemicals Abatement Option-1)
+	  )
+	~	Dmnl
+	~	With the contract switch on, the policy schedule sets the share of each \
+		year's newly converted fraction that signs a contract; it never scales \
+		the strike price. The rows are the policy elements indst chemicals \
+		abatement payment X <option>, which scale the flat payment when the \
+		switch is off.
+	|
+
+Chemicals CCfD Share of Payment Value over Contract Term[Chemicals Abatement Option]=
+	IF THEN ELSE(
+	  Chemicals CCfD Discount Rate[Chemicals Abatement Option] > 0,
+	  MIN(1,
+	    XIDZ(
+	      1 - (1 + Chemicals CCfD Discount Rate[Chemicals Abatement Option])
+	          ^ (0 - Chemicals CCfD Contract Length / One Year),
+	      1 - (1 + Chemicals CCfD Discount Rate[Chemicals Abatement Option])
+	          ^ (0 - Chemicals CCfD Valuation Period[Chemicals Abatement Option] / One Year),
+	      1)),
+	  MIN(1,
+	    XIDZ(Chemicals CCfD Contract Length,
+	      Chemicals CCfD Valuation Period[Chemicals Abatement Option], 1))
+	)
+	~	Dmnl
+	~	A payment for the contract term as a share of the same payment over the \
+		valuation period, both discounted; 1 when the term is at least as long.
+	|
+
+Chemicals CCfD Strike Value Entering Contracts[Chemicals Abatement Option]=
+	Chemicals CCfD Fraction Entering Contracts[Chemicals Abatement Option]
+	* Chemicals Abatement Payment per Ton CO2 in Dollars[Chemicals Abatement Option]
+	~	$/(metric ton CO2e*Year)
+	~		|
+
+Chemicals CCfD Strike Value Leaving Contracts[Chemicals Abatement Option]=
+	DELAY FIXED(
+	  Chemicals CCfD Strike Value Entering Contracts[Chemicals Abatement Option],
+	  Chemicals CCfD Contract Length,
+	  0)
+	~	$/(metric ton CO2e*Year)
+	~		|
+
+Chemicals CCfD Valuation Period[hydrogen injection]=
+	RPfFISCC Repayment Period for Financed Industry Sector Capital Costs[other processes] ~~|
+Chemicals CCfD Valuation Period[electrified heat]=
+	RPfFISCC Repayment Period for Financed Industry Sector Capital Costs[heat above 1000 C] ~~|
+Chemicals CCfD Valuation Period[bio feedstock]=
+	RPfFISCC Repayment Period for Financed Industry Sector Capital Costs[other processes] ~~|
+Chemicals CCfD Valuation Period[recycled feedstock]=
+	RPfFISCC Repayment Period for Financed Industry Sector Capital Costs[other processes]
+	~	years
+	~	The period each option's capital cost is annualized over (hydrogen \
+		injection has no capital cost and uses the other-processes period).
+	|
 
 Chemicals CO2 in Fossil Feedstock outside Syngas Routes=
 	SUM(
@@ -87653,6 +87838,7 @@ Chemicals Purchase Commitment and Intensity Standard
 Carbon Capture and Storage
 10,320,Additional CO2 Storage Injection Capacity,1518,-1067,75,30,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 10,321,Bio Content Share of Chemicals Fossil Feedstock,875,851,75,30,8,131,0,0,-1,0,0,0,0,0,0,0,0,0
+10,322,Chemicals CCfD Contract Length,-639,3557,75,20,8,3,0,4,0,0,0,0,-1--1--1,128-192-255,|||0-0-0,0,0,0,0,0,0
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Control Settings
@@ -88756,6 +88942,8 @@ Carbon Capture and Storage
 10,950,Bio Content Share of Chemicals Fossil Feedstock This Year,1851,4152,75,30,8,131,0,0,0,0,0,0,0,0,0,0,0,0
 1,951,949,950,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,952,1,950,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,953,Chemicals CCfD Share of Newly Converted Fraction Contracted This Year,-159,5101,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+1,954,856,953,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Transportation - Main
@@ -108918,610 +109106,709 @@ Chemicals Output Graphs
 Industry_Chemicals_Process_CO2_Emitted_Captured_and_Abated
 12,309,0,48,4380,431,240,3,188,0,0,1,0,0,0,0,0,0,0,0,0
 Industry_Chemicals_Fraction_of_Process_CO2_Converted
-12,310,0,-688,5090,687,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
-Chemicals Abatement Payments
-12,311,0,-880,5240,495,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
-Paying Plants per Ton of Process CO2 Avoided
-10,312,Chemicals Abatement Payment Received per Ton CO2,-1010,5477,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,313,Chemicals Abatement Payments Paid,-750,5477,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,314,Chemicals Abatement Payments Paid by Industry,-490,5477,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,315,Chemicals Syngas Vent CO2 Avoided by Hydrogen Injection,-750,5367,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,316,Chemicals Stack CO2 Freed from Furnaces by Electrified Heat,-750,5587,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,317,Percent Change in Production due to Policies,-1010,5367,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,318,Chemicals Abatement Payment Is Contract for Difference,-1010,5587,75,27,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,319,Chemicals Abatement Payment per Ton CO2 This Year,-1270,5477,75,27,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,320,Chemicals Process CO2 Carbon Price,-1270,5367,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,321,Chemicals Abatement Payment Received per Ton CO2,-320,1283,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,322,Industry Eligibility for Clean Heat Credits,395,1249,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-12,323,0,820,6091,2195,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
+10,310,Chemicals Abatement Payment Received per Ton CO2,-320,1283,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,311,Industry Eligibility for Clean Heat Credits,395,1249,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+12,312,0,820,6091,2195,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
 Chemicals Purchase Commitments and Intensity Standard
-12,324,0,-230,6241,1145,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+12,313,0,-230,6241,1145,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Meeting Chemicals Purchase Commitments
-10,325,Chemicals Abatement Option Process CO2 Reachable,-1010,6775,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,326,Chemicals Abatement Option Converted Fraction before Commitments,-1010,6643,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,327,Chemicals Purchase Commitment Volume,-750,6533,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,328,Chemicals Purchase Commitment Volume Not Yet Converted,-490,6643,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,329,Chemicals Abatement Option Commitment Allocation Weight,-750,6775,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,330,Chemicals Abatement Option Fraction Required by Purchase Commitments,-230,6643,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,331,Chemicals Purchase Commitment Shortfall,30,6775,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,332,Chemicals Commitment Premium per Ton CO2,-230,6511,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,333,Chemicals Commitment Premium Paid,290,6643,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,334,Chemicals Commitment Premium Paid by Government,550,6533,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,335,Chemicals Commitment Premium Paid by Buyers,550,6753,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,336,Chemicals Purchases Share by Buying Industry,810,6863,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,337,Chemicals Abatement Option Converted Fraction Including This Year,290,6533,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,338,Chemicals Abatement Option Process CO2 Reachable,290,6753,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,339,Chemicals Purchase Commitment Volume,30,6643,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,340,Percent Change in Production due to Policies,30,6478,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,341,Chemicals Abatement Option Converted Fraction,-1010,6533,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,342,Chemicals Abatement Option Policy Driven Conversion Rate,-1270,6643,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,343,One Year,-1270,6533,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,344,Chemicals Abatement Option Fraction Mandated by Lever This Year,-1270,6753,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,345,Chemicals Purchase Commitment Volume,30,6830,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,346,Percent Change in Production due to Policies,-230,6775,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,347,Chemicals Abatement Option Share of Decisions That Convert,-750,6885,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,348,Chemicals Abatement Option Is Available This Year,-985,6990,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,349,Chemicals Abatement Option Cost of Converting per Ton CO2,-230,6401,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,350,Chemicals Abatement Option Cost of Not Converting per Ton CO2,-490,6511,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,351,Chemicals Abatement Option Converted Fraction before Commitments,-490,6863,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,352,Chemicals Abatement Option Process CO2 Reachable,-230,6570,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,353,TIOT Total Input Output Table,810,6753,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,354,BAU Output by ISIC Code by Year,810,6973,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,355,BAU Chemicals Process CO2 by Pool,-1270,6830,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,356,Share of Chemicals Process CO2 Covered by Purchase Commitments This Year,-750,6423,75,41,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,357,Chemicals Abatement Option Process CO2 Reachable,-750,7083,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,358,Share of Chemicals Commitment Premium Paid by Government,550,6423,75,27,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,359,Share of Chemicals Commitment Premium Paid by Government,550,6643,75,27,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-12,360,0,2065,6241,950,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,314,Chemicals Abatement Option Process CO2 Reachable,-1010,6775,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,315,Chemicals Abatement Option Converted Fraction before Commitments,-1010,6643,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,316,Chemicals Purchase Commitment Volume,-750,6533,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,317,Chemicals Purchase Commitment Volume Not Yet Converted,-490,6643,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,318,Chemicals Abatement Option Commitment Allocation Weight,-750,6775,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,319,Chemicals Abatement Option Fraction Required by Purchase Commitments,-230,6643,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,320,Chemicals Purchase Commitment Shortfall,30,6775,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,321,Chemicals Commitment Premium per Ton CO2,-230,6511,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,322,Chemicals Commitment Premium Paid,290,6643,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,323,Chemicals Commitment Premium Paid by Government,550,6533,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,324,Chemicals Commitment Premium Paid by Buyers,550,6753,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,325,Chemicals Purchases Share by Buying Industry,810,6863,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,326,Chemicals Abatement Option Converted Fraction Including This Year,290,6533,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,327,Chemicals Abatement Option Process CO2 Reachable,290,6753,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,328,Chemicals Purchase Commitment Volume,30,6643,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,329,Percent Change in Production due to Policies,30,6478,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,330,Chemicals Abatement Option Converted Fraction,-1010,6533,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,331,Chemicals Abatement Option Policy Driven Conversion Rate,-1270,6643,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,332,One Year,-1270,6533,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,333,Chemicals Abatement Option Fraction Mandated by Lever This Year,-1270,6753,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,334,Chemicals Purchase Commitment Volume,30,6830,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,335,Percent Change in Production due to Policies,-230,6775,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,336,Chemicals Abatement Option Share of Decisions That Convert,-750,6885,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,337,Chemicals Abatement Option Is Available This Year,-985,6990,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,338,Chemicals Abatement Option Cost of Converting per Ton CO2,-230,6401,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,339,Chemicals Abatement Option Cost of Not Converting per Ton CO2,-490,6511,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,340,Chemicals Abatement Option Converted Fraction before Commitments,-490,6863,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,341,Chemicals Abatement Option Process CO2 Reachable,-230,6570,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,342,TIOT Total Input Output Table,810,6753,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,343,BAU Output by ISIC Code by Year,810,6973,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,344,BAU Chemicals Process CO2 by Pool,-1270,6830,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,345,Share of Chemicals Process CO2 Covered by Purchase Commitments This Year,-750,6423,75,41,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,346,Chemicals Abatement Option Process CO2 Reachable,-750,7083,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,347,Share of Chemicals Commitment Premium Paid by Government,550,6423,75,27,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,348,Share of Chemicals Commitment Premium Paid by Government,550,6643,75,27,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+12,349,0,2065,6241,950,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Setting the Chemicals Intensity Standard Price
-10,361,Chemicals Reference CO2e Intensity,1220,6485,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,362,Chemicals CO2e Intensity Standard Target,1480,6485,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,363,Chemicals CO2e Intensity Standard Gap,1740,6617,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,364,CISPAR Chemicals Intensity Standard Price Adjustment Rate,2000,6485,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,365,CISPDF Chemicals Intensity Standard Price Downward Adjustment Fraction,2000,6749,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,366,Chemicals Intensity Standard Price by Industry,2780,6617,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,367,Chemicals Intensity Standard Price Annuity Factor,2780,6485,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,368,Chemicals Intensity Standard Rebate,2780,6749,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,369,Chemicals Intensity Standard Compliance Price,2520,6617,75,30,3,3,0,0,0,0,0,0,0,0,0,0,0,0
-12,370,48,2189,6617,10,8,0,3,0,0,-1,0,0,0,0,0,0,0,0,0
-11,371,0,2299,6617,6,8,34,3,0,0,1,0,0,0,0,0,0,0,0,0
-10,372,Change in Chemicals Intensity Standard Compliance Price,2299,6656,75,27,40,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,373,Chemicals CO2e Intensity Standard This Year,2299,6491,75,27,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,374,Chemicals Intensity Standard Price Ceiling in Dollars,2299,6766,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,375,Chemicals Intensity Standard Compliance Price,2039,6656,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,376,One Year,2559,6491,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,377,Chemicals CO2e Intensity Standard Gap,2559,6766,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,378,Chemicals CO2e Intensity Standard This Year,1740,6507,75,27,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,379,Industrial Emissions per Unit Output,1740,6727,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,380,Chemicals CO2e Intensity Standard Target,2780,6859,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,381,Last Year Output by ISIC Code,2910,6694,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,382,Industrial Emissions per Unit Output,1220,6375,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,383,Present Value Discount and Lifetime Window Denominator,2780,6375,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,384,Chemicals Abatement Option Converted Fraction before Commitments,1435,1553,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,385,Chemicals Abatement Option Fraction Required by Purchase Commitments,1695,1175,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,386,Chemicals Commitment Premium Paid by Government,-485,5567,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,387,Chemicals Intensity Standard Compliance Price,-580,1734,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,388,312,313,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,389,313,314,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,390,315,313,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,391,316,313,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,392,317,313,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,393,318,312,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,394,319,312,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,395,320,312,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,396,321,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,397,322,78,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,398,325,327,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,399,326,329,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,400,325,329,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,401,327,328,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,402,326,328,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,403,328,330,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,404,329,330,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,405,330,331,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,406,332,333,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,407,333,334,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,408,333,335,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,409,337,333,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,410,338,333,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,411,339,333,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,412,340,333,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,413,341,326,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,414,342,326,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,415,343,326,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,416,344,326,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,417,345,331,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,418,338,331,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,419,346,331,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,420,347,329,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,421,348,329,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,422,349,332,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,423,350,332,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,424,351,330,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,425,352,330,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,426,353,336,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,427,354,336,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,428,355,325,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,429,356,327,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,430,357,328,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,431,358,334,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,432,359,335,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,433,371,369,4,0,0,22,0,0,0,-1--1--1,,1|(2372,6617)|
-1,434,371,370,100,0,0,22,0,0,0,-1--1--1,,1|(2244,6617)|
-1,435,361,362,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,436,362,363,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,437,364,372,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,438,365,372,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,439,369,366,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,440,369,368,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,441,373,372,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,442,374,372,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,443,375,372,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,444,376,372,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,445,377,372,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,446,378,363,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,447,379,363,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,448,380,368,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,449,381,368,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,450,382,361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,451,378,362,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,452,383,367,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,453,384,133,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,454,385,133,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,455,386,314,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,456,387,90,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,457,INITIAL TIME,1280,6548,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,458,457,361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,459,Time,1280,6440,50,15,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,460,459,361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,461,0,4710,154,650,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,350,Chemicals Reference CO2e Intensity,1220,6485,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,351,Chemicals CO2e Intensity Standard Target,1480,6485,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,352,Chemicals CO2e Intensity Standard Gap,1740,6617,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,353,CISPAR Chemicals Intensity Standard Price Adjustment Rate,2000,6485,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,354,CISPDF Chemicals Intensity Standard Price Downward Adjustment Fraction,2000,6749,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,355,Chemicals Intensity Standard Price by Industry,2780,6617,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,356,Chemicals Intensity Standard Price Annuity Factor,2780,6485,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,357,Chemicals Intensity Standard Rebate,2780,6749,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,358,Chemicals Intensity Standard Compliance Price,2520,6617,75,30,3,3,0,0,0,0,0,0,0,0,0,0,0,0
+12,359,48,2189,6617,10,8,0,3,0,0,-1,0,0,0,0,0,0,0,0,0
+11,360,0,2299,6617,6,8,34,3,0,0,1,0,0,0,0,0,0,0,0,0
+10,361,Change in Chemicals Intensity Standard Compliance Price,2299,6656,75,27,40,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,362,Chemicals CO2e Intensity Standard This Year,2299,6491,75,27,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,363,Chemicals Intensity Standard Price Ceiling in Dollars,2299,6766,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,364,Chemicals Intensity Standard Compliance Price,2039,6656,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,365,One Year,2559,6491,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,366,Chemicals CO2e Intensity Standard Gap,2559,6766,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,367,Chemicals CO2e Intensity Standard This Year,1740,6507,75,27,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,368,Industrial Emissions per Unit Output,1740,6727,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,369,Chemicals CO2e Intensity Standard Target,2780,6859,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,370,Last Year Output by ISIC Code,2910,6694,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,371,Industrial Emissions per Unit Output,1220,6375,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,372,Present Value Discount and Lifetime Window Denominator,2780,6375,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,373,Chemicals Abatement Option Converted Fraction before Commitments,1435,1553,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,374,Chemicals Abatement Option Fraction Required by Purchase Commitments,1695,1175,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,375,Chemicals Intensity Standard Compliance Price,-580,1734,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,376,310,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,377,311,78,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,378,314,316,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,379,315,318,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,380,314,318,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,381,316,317,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,382,315,317,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,383,317,319,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,384,318,319,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,385,319,320,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,386,321,322,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,387,322,323,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,388,322,324,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,389,326,322,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,390,327,322,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,391,328,322,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,392,329,322,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,393,330,315,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,394,331,315,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,395,332,315,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,396,333,315,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,397,334,320,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,398,327,320,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,399,335,320,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,400,336,318,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,401,337,318,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,402,338,321,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,403,339,321,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,404,340,319,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,405,341,319,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,406,342,325,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,407,343,325,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,408,344,314,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,409,345,316,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,410,346,317,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,411,347,323,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,412,348,324,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,413,360,358,4,0,0,22,0,0,0,-1--1--1,,1|(2372,6617)|
+1,414,360,359,100,0,0,22,0,0,0,-1--1--1,,1|(2244,6617)|
+1,415,350,351,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,416,351,352,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,417,353,361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,418,354,361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,419,358,355,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,420,358,357,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,421,362,361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,422,363,361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,423,364,361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,424,365,361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,425,366,361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,426,367,352,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,427,368,352,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,428,369,357,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,429,370,357,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,430,371,350,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,431,367,351,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,432,372,356,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,433,373,133,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,434,374,133,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,435,375,90,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,436,INITIAL TIME,1280,6548,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,437,436,350,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,438,Time,1280,6440,50,15,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,439,438,350,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,440,0,4710,154,650,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Replacing Fossil Feedstock with Bio Feedstock
-12,462,0,5830,1000,230,72,8,135,0,4,-1,0,0,0,-1--1--1,255-255-128,|||0-0-0,0,0,0,0,0,0
+12,441,0,5830,1000,230,72,8,135,0,4,-1,0,0,0,-1--1--1,255-255-128,|||0-0-0,0,0,0,0,0,0
 Bio feedstock replaces a share of the fossil feedstock outside the syngas routes, the same base as recycled feedstock. Its CO2 is credited only where the region's inventory stops counting that carbon: downstream as products oxidize (BFDCCS), at the plant stack (BFSCCS), or when products are burned as waste (BFICApU). Each region sets these from its own inventory with the Credit Settings tab of Bio Feedstock Inputs.xlsx. In the U.S. only the downstream share counts.
-10,463,Chemicals Fossil Feedstock behind Syngas Vent CO2,2550,603,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,464,Chemicals Fossil Feedstock per Ton of CO2 in Feedstock,3070,718,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,465,Chemicals Diffuse CO2 Avoided by Bio Feedstock,5830,488,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,466,Chemicals Fossil Feedstock Avoided by Bio Feedstock,4450,373,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,467,Chemicals Biomass Feedstock Added for Bio Feedstock,4710,373,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,468,BpUFFR Biomass per Unit Fossil Feedstock Replaced,4710,258,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,469,Chemicals Fossil Feedstock Converted to Bio Feedstock,4450,603,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,470,Chemicals Bio Feedstock Capital Cost,4710,603,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,471,Chemicals Bio Feedstock Capital Cost by Industry and Process,4970,603,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,472,Last Year Chemicals Fossil Feedstock Converted to Bio Feedstock,4450,718,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,473,BFCCpUFFR Bio Feedstock Capital Cost per Unit Annual Fossil Feedstock Replaced,4710,718,75,41,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,474,Chemicals Abatement Capital Cost by Industry and Process,4970,718,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,475,BAU Industrial Feedstock Use after Adjustments,2680,488,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,476,BAU Chemicals Process CO2 by Pool,2550,373,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,477,SoSVbFF Share of Syngas Vent CO2 by Feedstock Fuel,2550,718,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,478,Industrial Fuel Pollutant Emissions Intensities This Year,2810,718,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,479,Chemicals Fossil Feedstock outside Syngas Routes,4450,488,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,480,Percent Change in Production due to Policies,4320,258,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,481,Chemicals Abatement Option Converted Fraction Including This Year,4190,488,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,482,Chemicals Electrified Heat Capital Cost by Industry and Process,5230,718,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,483,469,472,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,484,469,470,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,485,472,470,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,486,473,470,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,487,466,467,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,488,468,467,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,489,470,471,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,490,471,474,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,491,475,463,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,492,476,463,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,493,477,463,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,494,478,463,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,495,479,466,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,496,480,466,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,497,730,465,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,498,482,474,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,499,0,2350,2000,1450,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,442,Chemicals Fossil Feedstock behind Syngas Vent CO2,2550,603,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,443,Chemicals Fossil Feedstock per Ton of CO2 in Feedstock,3070,718,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,444,Chemicals Diffuse CO2 Avoided by Bio Feedstock,5830,488,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,445,Chemicals Fossil Feedstock Avoided by Bio Feedstock,4450,373,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,446,Chemicals Biomass Feedstock Added for Bio Feedstock,4710,373,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,447,BpUFFR Biomass per Unit Fossil Feedstock Replaced,4710,258,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,448,Chemicals Fossil Feedstock Converted to Bio Feedstock,4450,603,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,449,Chemicals Bio Feedstock Capital Cost,4710,603,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,450,Chemicals Bio Feedstock Capital Cost by Industry and Process,4970,603,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,451,Last Year Chemicals Fossil Feedstock Converted to Bio Feedstock,4450,718,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,452,BFCCpUFFR Bio Feedstock Capital Cost per Unit Annual Fossil Feedstock Replaced,4710,718,75,41,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,453,Chemicals Abatement Capital Cost by Industry and Process,4970,718,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,454,BAU Industrial Feedstock Use after Adjustments,2680,488,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,455,BAU Chemicals Process CO2 by Pool,2550,373,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,456,SoSVbFF Share of Syngas Vent CO2 by Feedstock Fuel,2550,718,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,457,Industrial Fuel Pollutant Emissions Intensities This Year,2810,718,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,458,Chemicals Fossil Feedstock outside Syngas Routes,4450,488,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,459,Percent Change in Production due to Policies,4320,258,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,460,Chemicals Abatement Option Converted Fraction Including This Year,4190,488,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,461,Chemicals Electrified Heat Capital Cost by Industry and Process,5230,718,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,462,448,451,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,463,448,449,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,464,451,449,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,465,452,449,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,466,445,446,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,467,447,446,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,468,449,450,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,469,450,453,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,470,454,442,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,471,455,442,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,472,456,442,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,473,457,442,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,474,458,445,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,475,459,445,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,476,707,444,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,477,461,453,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,478,0,2350,2000,1450,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 BAU twins: bio feedstock at BAU prices
-10,500,BAU Chemicals Diffuse CO2 Avoided by Bio Feedstock,3450,2334,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,501,BAU Chemicals Fossil Feedstock Avoided by Bio Feedstock,2070,2219,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,502,BAU Chemicals Biomass Feedstock Added for Bio Feedstock,2330,2219,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,503,BAU Chemicals Fossil Feedstock Converted to Bio Feedstock,2070,2449,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,504,BAU Chemicals Bio Feedstock Capital Cost,2330,2449,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,505,BAU Chemicals Bio Feedstock Capital Cost by Industry and Process,2590,2449,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,506,BAU Last Year Chemicals Fossil Feedstock Converted to Bio Feedstock,2070,2564,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,507,BAU Chemicals Abatement Capital Cost by Industry and Process,2590,2564,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,508,Chemicals Fossil Feedstock per Ton of CO2 in Feedstock,1030,2449,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,509,BpUFFR Biomass per Unit Fossil Feedstock Replaced,2330,2104,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,510,BFCCpUFFR Bio Feedstock Capital Cost per Unit Annual Fossil Feedstock Replaced,2330,2564,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,511,Chemicals Fossil Feedstock outside Syngas Routes,2070,2334,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,512,BAU Chemicals Process CO2 by Pool,3190,2219,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,513,BAU Chemicals Abatement Option Converted Fraction Including This Year,1810,2334,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,514,BAU Chemicals Electrified Heat Capital Cost by Industry and Process,2850,2564,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,515,503,506,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,516,503,504,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,517,506,504,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,518,501,502,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,519,504,505,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,520,505,507,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,521,511,501,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,522,512,500,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,523,514,507,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,524,510,504,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,525,509,502,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,526,Chemicals Fossil Feedstock per Ton of CO2 in Feedstock,80,1614,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,527,526,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,528,BpUFFR Biomass per Unit Fossil Feedstock Replaced,340,1354,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,529,528,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,530,BFCCpUFFR Bio Feedstock Capital Cost per Unit Annual Fossil Feedstock Replaced,430,1490,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,531,530,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,532,BFOCpUFFR Bio Feedstock Operating Cost per Unit Fossil Feedstock Replaced,-30,1154,75,41,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-1,533,532,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,534,Chemicals Fossil Feedstock per Ton of CO2 in Feedstock,-485,1274,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,535,534,80,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,536,Chemicals Fossil Feedstock per Ton of CO2 in Feedstock,-355,2310,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,537,536,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,538,BpUFFR Biomass per Unit Fossil Feedstock Replaced,80,2650,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,539,538,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,540,BFCCpUFFR Bio Feedstock Capital Cost per Unit Annual Fossil Feedstock Replaced,340,2410,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,541,540,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,542,BFOCpUFFR Bio Feedstock Operating Cost per Unit Fossil Feedstock Replaced,-30,2190,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,543,542,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,544,Chemicals Fossil Feedstock per Ton of CO2 in Feedstock,-810,2230,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,545,544,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,546,Bio Content Share of Chemicals Fossil Feedstock This Year,1855,1259,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,547,546,131,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,548,Chemicals Diffuse CO2 Avoided by Bio Feedstock,1920,295,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,549,548,51,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,550,BAU Chemicals Fossil Feedstock Avoided by Bio Feedstock,1140,3780,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,551,550,290,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,552,BAU Chemicals Biomass Feedstock Added for Bio Feedstock,1335,3680,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,553,552,290,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,554,CFPR Chemicals Feedstock Price Ratio,-820,1125,75,27,8,3,0,4,0,0,0,0,-1--1--1,192-128-192,|||0-0-0,0,0,0,0,0,0
-1,555,554,80,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,556,CFPR Chemicals Feedstock Price Ratio,-820,2645,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,557,556,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,558,0,4310,920,910,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,479,BAU Chemicals Diffuse CO2 Avoided by Bio Feedstock,3450,2334,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,480,BAU Chemicals Fossil Feedstock Avoided by Bio Feedstock,2070,2219,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,481,BAU Chemicals Biomass Feedstock Added for Bio Feedstock,2330,2219,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,482,BAU Chemicals Fossil Feedstock Converted to Bio Feedstock,2070,2449,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,483,BAU Chemicals Bio Feedstock Capital Cost,2330,2449,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,484,BAU Chemicals Bio Feedstock Capital Cost by Industry and Process,2590,2449,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,485,BAU Last Year Chemicals Fossil Feedstock Converted to Bio Feedstock,2070,2564,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,486,BAU Chemicals Abatement Capital Cost by Industry and Process,2590,2564,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,487,Chemicals Fossil Feedstock per Ton of CO2 in Feedstock,1030,2449,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,488,BpUFFR Biomass per Unit Fossil Feedstock Replaced,2330,2104,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,489,BFCCpUFFR Bio Feedstock Capital Cost per Unit Annual Fossil Feedstock Replaced,2330,2564,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,490,Chemicals Fossil Feedstock outside Syngas Routes,2070,2334,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,491,BAU Chemicals Process CO2 by Pool,3190,2219,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,492,BAU Chemicals Abatement Option Converted Fraction Including This Year,1810,2334,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,493,BAU Chemicals Electrified Heat Capital Cost by Industry and Process,2850,2564,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,494,482,485,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,495,482,483,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,496,485,483,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,497,480,481,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,498,483,484,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,499,484,486,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,500,490,480,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,501,491,479,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,502,493,486,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,503,489,483,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,504,488,481,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,505,Chemicals Fossil Feedstock per Ton of CO2 in Feedstock,80,1614,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,506,505,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,507,BpUFFR Biomass per Unit Fossil Feedstock Replaced,340,1354,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,508,507,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,509,BFCCpUFFR Bio Feedstock Capital Cost per Unit Annual Fossil Feedstock Replaced,430,1490,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,510,509,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,511,BFOCpUFFR Bio Feedstock Operating Cost per Unit Fossil Feedstock Replaced,-30,1154,75,41,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+1,512,511,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,513,Chemicals Fossil Feedstock per Ton of CO2 in Feedstock,-485,1274,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,514,513,80,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,515,Chemicals Fossil Feedstock per Ton of CO2 in Feedstock,-355,2310,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,516,515,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,517,BpUFFR Biomass per Unit Fossil Feedstock Replaced,80,2650,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,518,517,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,519,BFCCpUFFR Bio Feedstock Capital Cost per Unit Annual Fossil Feedstock Replaced,340,2410,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,520,519,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,521,BFOCpUFFR Bio Feedstock Operating Cost per Unit Fossil Feedstock Replaced,-30,2190,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,522,521,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,523,Chemicals Fossil Feedstock per Ton of CO2 in Feedstock,-810,2230,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,524,523,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,525,Bio Content Share of Chemicals Fossil Feedstock This Year,1855,1259,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,526,525,131,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,527,Chemicals Diffuse CO2 Avoided by Bio Feedstock,1920,295,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,528,527,51,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,529,BAU Chemicals Fossil Feedstock Avoided by Bio Feedstock,1140,3780,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,530,529,290,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,531,BAU Chemicals Biomass Feedstock Added for Bio Feedstock,1335,3680,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,532,531,290,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,533,CFPR Chemicals Feedstock Price Ratio,-820,1125,75,27,8,3,0,4,0,0,0,0,-1--1--1,192-128-192,|||0-0-0,0,0,0,0,0,0
+1,534,533,80,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,535,CFPR Chemicals Feedstock Price Ratio,-820,2645,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,536,535,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,537,0,4310,920,910,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Replacing Fossil Feedstock with Recycled Plastic Feedstock
-12,559,0,4961,1449,230,55,8,135,0,4,-1,0,0,0,-1--1--1,255-255-128,|||0-0-0,0,0,0,0,0,0
+12,538,0,4961,1449,230,55,8,135,0,4,-1,0,0,0,-1--1--1,255-255-128,|||0-0-0,0,0,0,0,0,0
 Oil made by pyrolysis of plastic waste replaces part of the fossil feedstock, up to the plastic waste available. The oil is bought from the water and waste industry, which runs the pyrolysis plants and emits their CO2. Each region sets how much its inventory credits (Recycled Feedstock Inputs.xlsx): the feedstock-oxidation CO2 no longer counted, and plastic no longer burned without energy recovery. For the U.S. both are zero.
-10,560,RFMSoFF Recycled Feedstock Maximum Share of Fossil Feedstock,3765,1162,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,561,Chemicals Recycled Feedstock Share of Fossil Feedstock,3765,1277,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,562,RFDCCS Recycled Feedstock Diffuse CO2 Credit Share,4025,1047,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,563,Chemicals Diffuse CO2 Avoided by Recycled Feedstock,4025,1162,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,564,Chemicals Fossil Feedstock Avoided by Recycled Feedstock,4025,1277,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,565,Chemicals Fossil Feedstock Converted to Recycled Feedstock,4025,1392,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,566,RFPCpU Recycled Feedstock Process CO2 per Unit Feedstock,4285,1288,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,567,RFICApU Recycled Feedstock Incineration CO2 Avoided per Unit Feedstock,4545,1288,75,41,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,568,Chemicals Recycled Feedstock Waste Industry CO2 Change,4285,1392,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,569,Chemicals Recycled Feedstock Net CO2 Credited,4545,1162,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,570,Chemicals Recycled Feedstock Net CO2 Credit per Ton of CO2 in Feedstock,4805,1162,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,571,RFPpU Recycled Feedstock Price per Unit Energy,4285,1610,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,572,Chemicals Recycled Feedstock Purchase Spending,4285,1507,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,573,Change in Chemicals Recycled Feedstock Purchase Spending,4545,1507,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,574,Last Year Chemicals Fossil Feedstock Converted to Recycled Feedstock,3765,1507,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,575,Chemicals Recycled Feedstock Capital Cost,4025,1610,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,576,RFCCpU Recycled Feedstock Capital Cost per Unit Annual Feedstock,3765,1668,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,577,Chemicals Recycled Feedstock Capital Cost by Industry and Process,4025,1725,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,578,Chemicals Fossil Feedstock outside Syngas Routes,3765,1392,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,579,BAU Chemicals Process CO2 by Pool,3765,1047,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,580,Percent Change in Production due to Policies,4285,1047,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,581,RFDCCS Recycled Feedstock Diffuse CO2 Credit Share,4805,1047,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,582,Chemicals Fossil Feedstock per Ton of CO2 in Feedstock,4805,1277,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,583,Chemicals Abatement Option Converted Fraction Including This Year,3505,1277,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,584,Chemicals Fossil Feedstock Converted to Recycled Feedstock,3505,1622,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,585,RFICApU Recycled Feedstock Incineration CO2 Avoided per Unit Feedstock,4545,1392,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,586,Percent Change in Production due to Policies,4545,1622,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,587,BAU Chemicals Recycled Feedstock Purchase Spending,4805,1622,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,588,560,561,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,589,561,563,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,590,562,563,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,591,561,564,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,592,561,565,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,593,565,575,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,594,574,575,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,595,576,575,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,596,575,577,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,597,565,568,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,598,566,568,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,599,565,572,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,600,571,572,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,601,563,569,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,602,572,573,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,603,567,570,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,604,566,570,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,605,578,564,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,606,580,564,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,607,578,565,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,608,581,570,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,609,582,570,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,610,583,561,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,611,584,574,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,612,579,563,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,613,585,568,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,614,586,572,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,615,568,569,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,616,587,573,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,617,0,5525,2020,625,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,539,RFMSoFF Recycled Feedstock Maximum Share of Fossil Feedstock,3765,1162,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,540,Chemicals Recycled Feedstock Share of Fossil Feedstock,3765,1277,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,541,RFDCCS Recycled Feedstock Diffuse CO2 Credit Share,4025,1047,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,542,Chemicals Diffuse CO2 Avoided by Recycled Feedstock,4025,1162,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,543,Chemicals Fossil Feedstock Avoided by Recycled Feedstock,4025,1277,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,544,Chemicals Fossil Feedstock Converted to Recycled Feedstock,4025,1392,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,545,RFPCpU Recycled Feedstock Process CO2 per Unit Feedstock,4285,1288,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,546,RFICApU Recycled Feedstock Incineration CO2 Avoided per Unit Feedstock,4545,1288,75,41,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,547,Chemicals Recycled Feedstock Waste Industry CO2 Change,4285,1392,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,548,Chemicals Recycled Feedstock Net CO2 Credited,4545,1162,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,549,Chemicals Recycled Feedstock Net CO2 Credit per Ton of CO2 in Feedstock,4805,1162,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,550,RFPpU Recycled Feedstock Price per Unit Energy,4285,1610,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,551,Chemicals Recycled Feedstock Purchase Spending,4285,1507,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,552,Change in Chemicals Recycled Feedstock Purchase Spending,4545,1507,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,553,Last Year Chemicals Fossil Feedstock Converted to Recycled Feedstock,3765,1507,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,554,Chemicals Recycled Feedstock Capital Cost,4025,1610,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,555,RFCCpU Recycled Feedstock Capital Cost per Unit Annual Feedstock,3765,1668,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,556,Chemicals Recycled Feedstock Capital Cost by Industry and Process,4025,1725,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,557,Chemicals Fossil Feedstock outside Syngas Routes,3765,1392,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,558,BAU Chemicals Process CO2 by Pool,3765,1047,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,559,Percent Change in Production due to Policies,4285,1047,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,560,RFDCCS Recycled Feedstock Diffuse CO2 Credit Share,4805,1047,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,561,Chemicals Fossil Feedstock per Ton of CO2 in Feedstock,4805,1277,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,562,Chemicals Abatement Option Converted Fraction Including This Year,3505,1277,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,563,Chemicals Fossil Feedstock Converted to Recycled Feedstock,3505,1622,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,564,RFICApU Recycled Feedstock Incineration CO2 Avoided per Unit Feedstock,4545,1392,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,565,Percent Change in Production due to Policies,4545,1622,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,566,BAU Chemicals Recycled Feedstock Purchase Spending,4805,1622,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,567,539,540,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,568,540,542,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,569,541,542,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,570,540,543,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,571,540,544,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,572,544,554,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,573,553,554,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,574,555,554,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,575,554,556,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,576,544,547,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,577,545,547,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,578,544,551,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,579,550,551,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,580,542,548,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,581,551,552,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,582,546,549,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,583,545,549,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,584,557,543,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,585,559,543,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,586,557,544,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,587,560,549,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,588,561,549,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,589,562,540,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,590,563,553,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,591,558,542,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,592,564,547,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,593,565,551,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,594,547,548,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,595,566,552,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,596,0,5525,2020,625,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 BAU twins: recycled feedstock at BAU prices
-10,618,BAU Chemicals Recycled Feedstock Share of Fossil Feedstock,5265,2377,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,619,BAU Chemicals Diffuse CO2 Avoided by Recycled Feedstock,5525,2262,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,620,BAU Chemicals Fossil Feedstock Avoided by Recycled Feedstock,5525,2377,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,621,BAU Chemicals Fossil Feedstock Converted to Recycled Feedstock,5525,2492,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,622,BAU Chemicals Recycled Feedstock Waste Industry CO2 Change,5785,2492,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,623,BAU Chemicals Recycled Feedstock Purchase Spending,5785,2607,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,624,BAU Last Year Chemicals Fossil Feedstock Converted to Recycled Feedstock,5265,2607,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,625,BAU Chemicals Recycled Feedstock Capital Cost,5525,2710,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,626,BAU Chemicals Recycled Feedstock Capital Cost by Industry and Process,5525,2825,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,627,Chemicals Fossil Feedstock outside Syngas Routes,5785,2262,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,628,BAU Chemicals Process CO2 by Pool,5785,2147,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,629,Chemicals Fossil Feedstock outside Syngas Routes,5265,2492,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,630,BAU Chemicals Abatement Option Converted Fraction Including This Year,5265,2262,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,631,RFMSoFF Recycled Feedstock Maximum Share of Fossil Feedstock,5005,2377,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,632,RFDCCS Recycled Feedstock Diffuse CO2 Credit Share,5525,2147,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,633,RFPCpU Recycled Feedstock Process CO2 per Unit Feedstock,6045,2377,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,634,RFICApU Recycled Feedstock Incineration CO2 Avoided per Unit Feedstock,6045,2262,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,635,BAU Chemicals Fossil Feedstock Converted to Recycled Feedstock,5265,2722,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,636,RFCCpU Recycled Feedstock Capital Cost per Unit Annual Feedstock,5265,2825,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,637,RFPpU Recycled Feedstock Price per Unit Energy,6045,2492,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,638,618,619,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,639,618,620,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,640,618,621,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,641,621,625,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,642,624,625,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,643,625,626,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,644,621,622,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,645,621,623,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,646,627,620,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,647,629,621,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,648,630,618,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,649,631,618,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,650,628,619,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,651,632,619,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,652,633,622,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,653,634,622,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,654,635,624,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,655,636,625,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,656,637,623,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,657,Chemicals Recycled Feedstock Net CO2 Credit per Ton of CO2 in Feedstock,35,1705,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,658,657,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,659,RFPpU Recycled Feedstock Price per Unit Energy,-295,1840,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,660,659,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,661,RFCCpU Recycled Feedstock Capital Cost per Unit Annual Feedstock,-220,1165,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,662,661,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,663,Chemicals Recycled Feedstock Net CO2 Credit per Ton of CO2 in Feedstock,-895,1634,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,664,663,80,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,665,RFPpU Recycled Feedstock Price per Unit Energy,-10,2760,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,666,665,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,667,RFCCpU Recycled Feedstock Capital Cost per Unit Annual Feedstock,-220,2190,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,668,667,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,669,Chemicals Recycled Feedstock Net CO2 Credit per Ton of CO2 in Feedstock,-970,2175,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,670,669,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,671,Recycled Content Share of Chemicals Fossil Feedstock This Year,2115,1159,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,672,671,131,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,673,RFMSoFF Recycled Feedstock Maximum Share of Fossil Feedstock,1880,1360,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,674,673,131,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,675,RFMSoFF Recycled Feedstock Maximum Share of Fossil Feedstock,-1170,6915,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,676,675,325,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,677,Chemicals Diffuse CO2 Avoided by Recycled Feedstock,1960,450,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,678,677,51,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,679,Chemicals Recycled Feedstock Net CO2 Credited,-975,5657,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,680,679,313,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,681,Chemicals Recycled Feedstock Share of Fossil Feedstock,4190,718,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,682,BAU Chemicals Recycled Feedstock Share of Fossil Feedstock,1810,2564,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,683,Chemicals Recycled Feedstock Capital Cost by Industry and Process,4970,833,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,684,683,474,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,685,BAU Chemicals Recycled Feedstock Capital Cost by Industry and Process,2590,2679,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,686,685,507,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,687,BAU Chemicals Fossil Feedstock Avoided by Recycled Feedstock,1335,3780,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,688,687,290,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,689,CISPDB Chemicals Intensity Standard Price Deadband,2039,6839,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,690,Industrial Sector CO2e Emissions,3040,6755,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,691,Grams per Metric Ton CO2e,3040,6809,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,692,Chemicals Recycled Feedstock Net CO2 Credit per Ton of CO2 in Feedstock,-750,6690,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,693,Chemicals Recycled Feedstock Net CO2 Credit per Ton of CO2 in Feedstock,30,6385,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,694,689,372,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,695,690,368,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,696,691,368,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,697,692,325,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,698,693,332,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,699,Chemicals Fossil Feedstock Avoided by Bio Feedstock,4025,1800,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,700,BFOCpUFFR Bio Feedstock Operating Cost per Unit Fossil Feedstock Replaced,4285,1905,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,701,Chemicals Bio Feedstock Operating Cost,4285,1800,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,702,Change in Chemicals Bio Feedstock Operating Cost,4545,1800,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,703,BAU Chemicals Bio Feedstock Operating Cost,4545,1905,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,704,Chemicals Feedstock Option Running Cost by Industry,4805,1800,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,705,BAU Chemicals Bio Feedstock Operating Cost,2590,2104,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,706,BFOCpUFFR Bio Feedstock Operating Cost per Unit Fossil Feedstock Replaced,2850,2104,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,707,699,701,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,708,700,701,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,709,701,702,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,710,703,702,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,711,702,704,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,712,715,704,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,713,501,705,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,714,706,705,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,715,Change in Chemicals Recycled Feedstock Purchase Spending,4805,1905,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,716,Chemicals Fossil Feedstock outside Syngas Routes,2810,603,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,717,Chemicals CO2 in Fossil Feedstock outside Syngas Routes,3070,603,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,718,BAU Chemicals Process CO2 by Pool,3330,373,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,719,Chemicals Diffuse CO2 per Ton of CO2 in Feedstock,3330,488,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,720,Chemicals Stack CO2 per Ton of CO2 in Feedstock,3330,718,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,721,BAU Chemicals Process CO2 by Pool,3330,833,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,722,BFDCCS Bio Feedstock Diffuse CO2 Credit Share,3590,488,75,26,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,723,Chemicals Bio Feedstock CO2 Credit per Ton of CO2 in Feedstock,3590,603,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,724,BFSCCS Bio Feedstock Stack CO2 Credit Share,3590,718,75,26,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,725,Chemicals Abatement Option Converted Fraction,3850,488,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,726,FoOGDNG Fraction of Freed Off Gas Displacing Purchased Natural Gas,3850,603,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,727,BFICApU Bio Feedstock Incineration CO2 Avoided per Unit Fossil Feedstock Replaced,3850,718,75,41,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-12,728,0,3200,154,780,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,597,BAU Chemicals Recycled Feedstock Share of Fossil Feedstock,5265,2377,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,598,BAU Chemicals Diffuse CO2 Avoided by Recycled Feedstock,5525,2262,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,599,BAU Chemicals Fossil Feedstock Avoided by Recycled Feedstock,5525,2377,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,600,BAU Chemicals Fossil Feedstock Converted to Recycled Feedstock,5525,2492,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,601,BAU Chemicals Recycled Feedstock Waste Industry CO2 Change,5785,2492,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,602,BAU Chemicals Recycled Feedstock Purchase Spending,5785,2607,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,603,BAU Last Year Chemicals Fossil Feedstock Converted to Recycled Feedstock,5265,2607,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,604,BAU Chemicals Recycled Feedstock Capital Cost,5525,2710,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,605,BAU Chemicals Recycled Feedstock Capital Cost by Industry and Process,5525,2825,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,606,Chemicals Fossil Feedstock outside Syngas Routes,5785,2262,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,607,BAU Chemicals Process CO2 by Pool,5785,2147,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,608,Chemicals Fossil Feedstock outside Syngas Routes,5265,2492,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,609,BAU Chemicals Abatement Option Converted Fraction Including This Year,5265,2262,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,610,RFMSoFF Recycled Feedstock Maximum Share of Fossil Feedstock,5005,2377,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,611,RFDCCS Recycled Feedstock Diffuse CO2 Credit Share,5525,2147,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,612,RFPCpU Recycled Feedstock Process CO2 per Unit Feedstock,6045,2377,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,613,RFICApU Recycled Feedstock Incineration CO2 Avoided per Unit Feedstock,6045,2262,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,614,BAU Chemicals Fossil Feedstock Converted to Recycled Feedstock,5265,2722,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,615,RFCCpU Recycled Feedstock Capital Cost per Unit Annual Feedstock,5265,2825,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,616,RFPpU Recycled Feedstock Price per Unit Energy,6045,2492,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,617,597,598,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,618,597,599,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,619,597,600,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,620,600,604,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,621,603,604,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,622,604,605,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,623,600,601,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,624,600,602,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,625,606,599,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,626,608,600,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,627,609,597,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,628,610,597,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,629,607,598,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,630,611,598,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,631,612,601,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,632,613,601,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,633,614,603,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,634,615,604,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,635,616,602,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,636,Chemicals Recycled Feedstock Net CO2 Credit per Ton of CO2 in Feedstock,35,1705,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,637,636,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,638,RFPpU Recycled Feedstock Price per Unit Energy,-295,1840,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,639,638,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,640,RFCCpU Recycled Feedstock Capital Cost per Unit Annual Feedstock,-220,1165,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,641,640,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,642,Chemicals Recycled Feedstock Net CO2 Credit per Ton of CO2 in Feedstock,-895,1634,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,643,642,80,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,644,RFPpU Recycled Feedstock Price per Unit Energy,-10,2760,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,645,644,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,646,RFCCpU Recycled Feedstock Capital Cost per Unit Annual Feedstock,-220,2190,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,647,646,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,648,Chemicals Recycled Feedstock Net CO2 Credit per Ton of CO2 in Feedstock,-970,2175,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,649,648,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,650,Recycled Content Share of Chemicals Fossil Feedstock This Year,2115,1159,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,651,650,131,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,652,RFMSoFF Recycled Feedstock Maximum Share of Fossil Feedstock,1880,1360,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,653,652,131,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,654,RFMSoFF Recycled Feedstock Maximum Share of Fossil Feedstock,-1170,6915,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,655,654,314,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,656,Chemicals Diffuse CO2 Avoided by Recycled Feedstock,1960,450,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,657,656,51,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,658,Chemicals Recycled Feedstock Share of Fossil Feedstock,4190,718,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,659,BAU Chemicals Recycled Feedstock Share of Fossil Feedstock,1810,2564,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,660,Chemicals Recycled Feedstock Capital Cost by Industry and Process,4970,833,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,661,660,453,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,662,BAU Chemicals Recycled Feedstock Capital Cost by Industry and Process,2590,2679,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,663,662,486,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,664,BAU Chemicals Fossil Feedstock Avoided by Recycled Feedstock,1335,3780,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,665,664,290,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,666,CISPDB Chemicals Intensity Standard Price Deadband,2039,6839,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,667,Industrial Sector CO2e Emissions,3040,6755,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,668,Grams per Metric Ton CO2e,3040,6809,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,669,Chemicals Recycled Feedstock Net CO2 Credit per Ton of CO2 in Feedstock,-750,6690,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,670,Chemicals Recycled Feedstock Net CO2 Credit per Ton of CO2 in Feedstock,30,6385,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,671,666,361,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,672,667,357,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,673,668,357,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,674,669,314,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,675,670,321,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,676,Chemicals Fossil Feedstock Avoided by Bio Feedstock,4025,1800,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,677,BFOCpUFFR Bio Feedstock Operating Cost per Unit Fossil Feedstock Replaced,4285,1905,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,678,Chemicals Bio Feedstock Operating Cost,4285,1800,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,679,Change in Chemicals Bio Feedstock Operating Cost,4545,1800,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,680,BAU Chemicals Bio Feedstock Operating Cost,4545,1905,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,681,Chemicals Feedstock Option Running Cost by Industry,4805,1800,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,682,BAU Chemicals Bio Feedstock Operating Cost,2590,2104,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,683,BFOCpUFFR Bio Feedstock Operating Cost per Unit Fossil Feedstock Replaced,2850,2104,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,684,676,678,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,685,677,678,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,686,678,679,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,687,680,679,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,688,679,681,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,689,692,681,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,690,480,682,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,691,683,682,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,692,Change in Chemicals Recycled Feedstock Purchase Spending,4805,1905,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,693,Chemicals Fossil Feedstock outside Syngas Routes,2810,603,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,694,Chemicals CO2 in Fossil Feedstock outside Syngas Routes,3070,603,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,695,BAU Chemicals Process CO2 by Pool,3330,373,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,696,Chemicals Diffuse CO2 per Ton of CO2 in Feedstock,3330,488,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,697,Chemicals Stack CO2 per Ton of CO2 in Feedstock,3330,718,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,698,BAU Chemicals Process CO2 by Pool,3330,833,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,699,BFDCCS Bio Feedstock Diffuse CO2 Credit Share,3590,488,75,26,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,700,Chemicals Bio Feedstock CO2 Credit per Ton of CO2 in Feedstock,3590,603,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,701,BFSCCS Bio Feedstock Stack CO2 Credit Share,3590,718,75,26,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,702,Chemicals Abatement Option Converted Fraction,3850,488,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,703,FoOGDNG Fraction of Freed Off Gas Displacing Purchased Natural Gas,3850,603,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,704,BFICApU Bio Feedstock Incineration CO2 Avoided per Unit Fossil Feedstock Replaced,3850,718,75,41,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+12,705,0,3200,154,780,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Measuring Fossil Feedstock Carbon and Where Bio Feedstock Is Credited
-10,729,Chemicals Bio Feedstock Share of Fossil Feedstock,4190,603,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,730,BAU Chemicals Process CO2 by Pool,5570,373,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,731,Chemicals Bio Feedstock Share of Fossil Feedstock,5570,488,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,732,Chemicals Stack Process CO2 Abated by Electrified Heat,5570,603,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,733,Chemicals Fossil Feedstock Converted to Bio Feedstock,5570,718,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,734,BFDCCS Bio Feedstock Diffuse CO2 Credit Share,5830,373,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,735,Chemicals Stack CO2 Avoided by Bio Feedstock,5830,603,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,736,Chemicals Bio Feedstock Waste Industry CO2 Change,5830,718,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,737,BFICApU Bio Feedstock Incineration CO2 Avoided per Unit Fossil Feedstock Replaced,5830,833,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,738,BFSCCS Bio Feedstock Stack CO2 Credit Share,6090,488,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,739,Chemicals Bio Feedstock CO2 Credited,6090,603,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-12,740,0,5830,154,390,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,706,Chemicals Bio Feedstock Share of Fossil Feedstock,4190,603,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,707,BAU Chemicals Process CO2 by Pool,5570,373,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,708,Chemicals Bio Feedstock Share of Fossil Feedstock,5570,488,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,709,Chemicals Stack Process CO2 Abated by Electrified Heat,5570,603,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,710,Chemicals Fossil Feedstock Converted to Bio Feedstock,5570,718,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,711,BFDCCS Bio Feedstock Diffuse CO2 Credit Share,5830,373,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,712,Chemicals Stack CO2 Avoided by Bio Feedstock,5830,603,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,713,Chemicals Bio Feedstock Waste Industry CO2 Change,5830,718,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,714,BFICApU Bio Feedstock Incineration CO2 Avoided per Unit Fossil Feedstock Replaced,5830,833,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,715,BFSCCS Bio Feedstock Stack CO2 Credit Share,6090,488,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,716,Chemicals Bio Feedstock CO2 Credited,6090,603,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+12,717,0,5830,154,390,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Counting the Process CO2 Bio Feedstock Avoids
-10,741,Chemicals Diffuse CO2 per Ton of CO2 in Feedstock,1030,2334,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,742,Chemicals Stack CO2 per Ton of CO2 in Feedstock,1030,2564,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,743,BFDCCS Bio Feedstock Diffuse CO2 Credit Share,1290,2334,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,744,BAU Chemicals Bio Feedstock CO2 Credit per Ton of CO2 in Feedstock,1290,2449,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,745,BFSCCS Bio Feedstock Stack CO2 Credit Share,1290,2564,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,746,BAU Chemicals Abatement Option Converted Fraction,1550,2334,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,747,FoOGDNG Fraction of Freed Off Gas Displacing Purchased Natural Gas,1550,2449,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,748,BFICApU Bio Feedstock Incineration CO2 Avoided per Unit Fossil Feedstock Replaced,1550,2564,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,749,BAU Chemicals Bio Feedstock Share of Fossil Feedstock,1810,2449,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,750,BAU Chemicals Bio Feedstock Share of Fossil Feedstock,3190,2334,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,751,BAU Chemicals Stack Process CO2 Abated by Electrified Heat,3190,2449,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,752,BAU Chemicals Fossil Feedstock Converted to Bio Feedstock,3190,2564,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,753,BFDCCS Bio Feedstock Diffuse CO2 Credit Share,3450,2219,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,754,BAU Chemicals Stack CO2 Avoided by Bio Feedstock,3450,2449,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,755,BAU Chemicals Bio Feedstock Waste Industry CO2 Change,3450,2564,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,756,BFICApU Bio Feedstock Incineration CO2 Avoided per Unit Fossil Feedstock Replaced,3450,2679,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,757,BFSCCS Bio Feedstock Stack CO2 Credit Share,3710,2334,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,758,Chemicals Stack CO2 Avoided by Bio Feedstock,1970,230,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,759,758,51,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,760,Chemicals Bio Feedstock CO2 Credit per Ton of CO2 in Feedstock,-390,1370,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,761,760,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,762,BAU Chemicals Bio Feedstock CO2 Credit per Ton of CO2 in Feedstock,-420,2380,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,763,762,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,764,Chemicals Bio Feedstock CO2 Credited,-585,5630,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,765,764,313,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,766,Chemicals Bio Feedstock CO2 Credit per Ton of CO2 in Feedstock,-1005,6900,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,767,766,325,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,768,Chemicals CO2 in Fossil Feedstock outside Syngas Routes,-825,6960,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,769,768,325,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,770,Chemicals Bio Feedstock CO2 Credit per Ton of CO2 in Feedstock,-490,6385,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,771,770,332,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,772,717,464,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,773,716,464,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,774,734,465,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,775,731,465,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,776,729,466,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,777,729,469,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,778,479,469,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,779,750,500,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,780,753,500,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,781,749,501,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,782,749,503,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,783,511,503,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,784,Chemicals Diffuse CO2 per Ton of CO2 in Feedstock,4970,1160,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,785,784,570,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,786,475,716,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,787,463,716,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,788,478,716,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,789,716,717,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,790,478,717,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,791,718,719,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,792,717,719,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,793,721,720,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,794,717,720,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,795,722,723,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,796,727,723,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,797,724,723,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,798,725,723,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,799,719,723,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,800,464,723,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,801,720,723,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,802,726,723,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,803,481,729,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,804,681,729,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,805,730,735,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,806,738,735,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,807,731,735,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,808,732,735,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,809,737,736,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,810,733,736,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,811,736,739,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,812,465,739,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,813,735,739,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,814,746,744,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,815,743,744,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,816,748,744,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,817,745,744,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,818,741,744,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,819,508,744,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,820,742,744,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,821,747,744,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,822,513,749,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,823,682,749,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,824,750,754,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,825,512,754,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,826,751,754,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,827,757,754,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,828,752,755,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,829,756,755,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,830,760,80,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,831,Grams per Metric Ton CO2e,1180,261,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,832,Grams per Metric Ton CO2e,1440,376,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,833,Grams per Metric Ton CO2e,-1170,1274,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,834,Grams per Metric Ton CO2e,2990,1044,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,835,Grams per Metric Ton CO2e,2730,2900,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,836,Grams per Metric Ton CO2e,2990,3260,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,837,Grams per Metric Ton CO2e,3250,3260,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,838,Grams per Metric Ton CO2e,-490,5367,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,839,Grams per Metric Ton CO2e,30,6698,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,840,Grams Pollutant per Gram CO2e Unit Converter,400,365,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,841,Grams Pollutant per Gram CO2e Unit Converter,1411,316,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,842,Grams Pollutant per Gram CO2e Unit Converter,-1333,1262,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,843,Grams Pollutant per Gram CO2e Unit Converter,2560,1249,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,844,Grams Pollutant per Gram CO2e Unit Converter,2710,3115,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,845,Grams Pollutant per Gram CO2e Unit Converter,3413,3248,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,846,Grams Pollutant per Gram CO2e Unit Converter,2961,3327,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,847,Grams Pollutant per Gram CO2e Unit Converter,-519,5307,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,848,Grams Pollutant per Gram CO2e Unit Converter,475,6835,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,849,One Year,100,2400,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,850,One Year,2330,2374,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,851,One Year,3161,3034,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,852,One Year,5057,2637,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,853,One Year,-290,1534,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,854,One Year,4710,528,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,855,One Year,1351,578,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,856,One Year,4228,1683,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,857,Grams per Metric Ton CO2e,3070,793,75,20,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,858,Grams Pollutant per Gram CO2e Unit Converter,2900,803,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,859,Grams per Metric Ton CO2e,4625,1102,75,20,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,860,Grams Pollutant per Gram CO2e Unit Converter,4985,1227,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,861,Grams per Metric Ton CO2e,3410,603,75,20,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,862,Grams Pollutant per Gram CO2e Unit Converter,3760,418,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,863,Grams per Metric Ton CO2e,1130,2274,75,20,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-10,864,Grams Pollutant per Gram CO2e Unit Converter,1120,2634,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
-1,865,831,32,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,866,832,34,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,867,833,74,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,868,834,158,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,869,835,251,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,870,837,254,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,871,836,258,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,872,838,313,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,873,839,333,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,874,839,331,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,875,840,32,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,876,841,34,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,877,842,74,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,878,843,158,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,879,844,251,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,880,845,254,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,881,846,258,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,882,847,313,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,883,848,331,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,884,848,333,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,885,849,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,886,850,504,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,887,851,254,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,888,852,625,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,889,853,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,890,854,470,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,891,855,34,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,892,856,575,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,893,857,464,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,894,858,464,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,895,859,570,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,896,860,570,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,897,861,723,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,898,862,723,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,899,863,744,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,900,864,744,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,718,Chemicals Diffuse CO2 per Ton of CO2 in Feedstock,1030,2334,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,719,Chemicals Stack CO2 per Ton of CO2 in Feedstock,1030,2564,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,720,BFDCCS Bio Feedstock Diffuse CO2 Credit Share,1290,2334,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,721,BAU Chemicals Bio Feedstock CO2 Credit per Ton of CO2 in Feedstock,1290,2449,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,722,BFSCCS Bio Feedstock Stack CO2 Credit Share,1290,2564,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,723,BAU Chemicals Abatement Option Converted Fraction,1550,2334,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,724,FoOGDNG Fraction of Freed Off Gas Displacing Purchased Natural Gas,1550,2449,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,725,BFICApU Bio Feedstock Incineration CO2 Avoided per Unit Fossil Feedstock Replaced,1550,2564,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,726,BAU Chemicals Bio Feedstock Share of Fossil Feedstock,1810,2449,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,727,BAU Chemicals Bio Feedstock Share of Fossil Feedstock,3190,2334,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,728,BAU Chemicals Stack Process CO2 Abated by Electrified Heat,3190,2449,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,729,BAU Chemicals Fossil Feedstock Converted to Bio Feedstock,3190,2564,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,730,BFDCCS Bio Feedstock Diffuse CO2 Credit Share,3450,2219,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,731,BAU Chemicals Stack CO2 Avoided by Bio Feedstock,3450,2449,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,732,BAU Chemicals Bio Feedstock Waste Industry CO2 Change,3450,2564,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,733,BFICApU Bio Feedstock Incineration CO2 Avoided per Unit Fossil Feedstock Replaced,3450,2679,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,734,BFSCCS Bio Feedstock Stack CO2 Credit Share,3710,2334,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,735,Chemicals Stack CO2 Avoided by Bio Feedstock,1970,230,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,736,735,51,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,737,Chemicals Bio Feedstock CO2 Credit per Ton of CO2 in Feedstock,-390,1370,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,738,737,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,739,BAU Chemicals Bio Feedstock CO2 Credit per Ton of CO2 in Feedstock,-420,2380,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,740,739,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,741,Chemicals Bio Feedstock CO2 Credit per Ton of CO2 in Feedstock,-1005,6900,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,742,741,314,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,743,Chemicals CO2 in Fossil Feedstock outside Syngas Routes,-825,6960,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,744,743,314,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,745,Chemicals Bio Feedstock CO2 Credit per Ton of CO2 in Feedstock,-490,6385,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,746,745,321,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,747,694,443,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,748,693,443,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,749,711,444,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,750,708,444,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,751,706,445,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,752,706,448,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,753,458,448,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,754,727,479,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,755,730,479,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,756,726,480,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,757,726,482,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,758,490,482,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,759,Chemicals Diffuse CO2 per Ton of CO2 in Feedstock,4970,1160,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,760,759,549,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,761,454,693,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,762,442,693,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,763,457,693,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,764,693,694,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,765,457,694,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,766,695,696,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,767,694,696,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,768,698,697,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,769,694,697,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,770,699,700,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,771,704,700,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,772,701,700,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,773,702,700,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,774,696,700,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,775,443,700,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,776,697,700,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,777,703,700,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,778,460,706,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,779,658,706,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,780,707,712,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,781,715,712,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,782,708,712,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,783,709,712,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,784,714,713,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,785,710,713,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,786,713,716,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,787,444,716,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,788,712,716,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,789,723,721,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,790,720,721,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,791,725,721,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,792,722,721,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,793,718,721,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,794,487,721,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,795,719,721,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,796,724,721,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,797,492,726,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,798,659,726,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,799,727,731,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,800,491,731,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,801,728,731,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,802,734,731,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,803,729,732,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,804,733,732,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,805,737,80,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,806,0,726,5100,2101,60,3,135,0,12,-1,2,0,0,-1--1--1,255-255-128,|48||0-0-0,0,0,0,0,0,0
+Chemicals Abatement Payments
+12,807,0,-828,5250,547,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Valuing the Payment When Deciding to Convert
+10,808,Chemicals CCfD Discount Rate,-1270,5636,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,809,Chemicals CCfD Valuation Period,-1270,5774,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,810,Chemicals CCfD Share of Payment Value over Contract Term,-958,5705,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,811,Chemicals Abatement Payment Received per Ton CO2,-646,5498,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,812,Chemicals Abatement Payment Is Contract for Difference,-646,5383,75,33,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,813,Chemicals Abatement Payment per Ton CO2 in Dollars,-646,5613,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,814,Chemicals Process CO2 Carbon Price,-906,5498,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,815,Chemicals CCfD Share of Newly Converted Fraction Contracted This Year,-906,5383,75,33,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,816,Chemicals Abatement Payment per Ton CO2 This Year,-386,5383,75,33,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,817,Chemicals CCfD Contract Length,-958,5590,75,19,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,818,One Year,-958,5820,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,819,Financing Interest Rate by Industry,-1270,5578,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,820,RPfFISCC Repayment Period for Financed Industry Sector Capital Costs,-1270,5889,75,33,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,821,808,810,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,822,809,810,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,823,810,811,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,824,812,811,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,825,813,811,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,826,814,811,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,827,815,811,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,828,816,811,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,829,817,810,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,830,818,810,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,831,819,808,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,832,820,809,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,833,0,882,5250,943,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Contracts: Strike Locked at Signing, Paid for a Fixed Term
+10,834,Chemicals CCfD Fraction under Contract Including This Year,1097,5517,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,835,Chemicals CCfD Average Contracted Strike Price,1097,5770,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,836,CCTSS Chemicals CCfD Two Sided Share,1409,5770,75,26,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,837,Chemicals CCfD Payment per Contracted Ton CO2,1409,5644,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,838,Chemicals Abatement Payment Paid per Ton CO2 Avoided,1721,5517,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,839,Chemicals CCfD Fraction under Contract,525,5517,75,30,3,3,0,0,0,0,0,0,0,0,0,0,0,0
+12,840,48,194,5517,10,8,0,3,0,0,-1,0,0,0,0,0,0,0,0,0
+1,841,843,839,4,0,0,22,0,0,0,-1--1--1,,1|(377,5517)|
+1,842,843,840,100,0,0,22,0,0,0,-1--1--1,,1|(249,5517)|
+11,843,0,304,5517,6,8,34,3,0,0,1,0,0,0,0,0,0,0,0,0
+10,844,Chemicals CCfD Fraction Entering Contracts,304,5555,75,26,40,3,0,0,-1,0,0,0,0,0,0,0,0,0
+12,845,48,856,5517,10,8,0,3,0,0,-1,0,0,0,0,0,0,0,0,0
+1,846,848,845,4,0,0,22,0,0,0,-1--1--1,,1|(801,5517)|
+1,847,848,839,100,0,0,22,0,0,0,-1--1--1,,1|(673,5517)|
+11,848,0,746,5517,6,8,34,3,0,0,1,0,0,0,0,0,0,0,0,0
+10,849,Chemicals CCfD Fraction Leaving Contracts,746,5555,75,26,40,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,850,Chemicals CCfD Contracted Strike Value,525,5770,75,30,3,3,0,0,0,0,0,0,0,0,0,0,0,0
+12,851,48,194,5770,10,8,0,3,0,0,-1,0,0,0,0,0,0,0,0,0
+1,852,854,850,4,0,0,22,0,0,0,-1--1--1,,1|(377,5770)|
+1,853,854,851,100,0,0,22,0,0,0,-1--1--1,,1|(249,5770)|
+11,854,0,304,5770,6,8,34,3,0,0,1,0,0,0,0,0,0,0,0,0
+10,855,Chemicals CCfD Strike Value Entering Contracts,304,5808,75,26,40,3,0,0,-1,0,0,0,0,0,0,0,0,0
+12,856,48,856,5770,10,8,0,3,0,0,-1,0,0,0,0,0,0,0,0,0
+1,857,859,856,4,0,0,22,0,0,0,-1--1--1,,1|(801,5770)|
+1,858,859,850,100,0,0,22,0,0,0,-1--1--1,,1|(673,5770)|
+11,859,0,746,5770,6,8,34,3,0,0,1,0,0,0,0,0,0,0,0,0
+10,860,Chemicals CCfD Strike Value Leaving Contracts,746,5808,75,26,40,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,861,Chemicals Abatement Payment Is Contract for Difference,304,5383,75,33,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,862,Chemicals Abatement Payment per Ton CO2 in Dollars,304,5670,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,863,Chemicals Process CO2 Carbon Price,44,5555,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,864,Chemicals Abatement Option Conversion Rate,44,5670,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,865,Chemicals CCfD Share of Newly Converted Fraction Contracted This Year,44,5383,75,33,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,866,Chemicals Abatement Payment Is Contract for Difference,1721,5402,75,33,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,867,Chemicals CCfD Fraction under Contract Including This Year,1721,5632,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,868,Chemicals Abatement Option Converted Fraction Including This Year,1461,5517,75,33,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,869,Chemicals Abatement Payment Received per Ton CO2,1461,5402,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,870,Chemicals CCfD Fraction under Contract,1097,5402,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,871,Chemicals CCfD Fraction Entering Contracts,967,5632,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,872,One Year,837,5402,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,873,Chemicals CCfD Contracted Strike Value,1097,5885,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,874,Chemicals CCfD Strike Value Entering Contracts,837,5885,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,875,One Year,967,5713,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,876,Chemicals CCfD Fraction Entering Contracts,304,5923,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,877,Chemicals Abatement Payment per Ton CO2 in Dollars,44,5808,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,878,Chemicals CCfD Contract Length,746,5613,75,19,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,879,Chemicals CCfD Contract Length,746,5981,75,19,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,880,Chemicals Process CO2 Carbon Price,1279,5529,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,881,844,849,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,882,855,860,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,883,849,834,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,884,860,835,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,885,834,835,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,886,834,837,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,887,835,837,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,888,836,837,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,889,837,838,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,890,861,844,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,891,862,844,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,892,863,844,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,893,864,844,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,894,865,844,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,895,866,838,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,896,867,838,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,897,868,838,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,898,869,838,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,899,870,834,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,900,871,834,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,901,872,834,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,902,873,835,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,903,874,835,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,904,875,835,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,905,876,855,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,906,877,855,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,907,878,849,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,908,879,860,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,909,880,837,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,910,0,2437,5250,391,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+Paying Plants per Ton of Process CO2 Avoided
+10,911,Chemicals Abatement Payments Paid,2411,5606,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,912,Chemicals Abatement Payments Paid by Industry,2723,5606,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,913,Chemicals Abatement Payment Paid per Ton CO2 Avoided,2411,5491,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,914,Chemicals Syngas Vent CO2 Avoided by Hydrogen Injection,2411,5663,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,915,Chemicals Stack CO2 Freed from Furnaces by Electrified Heat,2151,5606,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,916,Chemicals Bio Feedstock CO2 Credited,2151,5491,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,917,Chemicals Recycled Feedstock Net CO2 Credited,2671,5491,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,918,Percent Change in Production due to Policies,2151,5376,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,919,Chemicals Commitment Premium Paid by Government,2723,5721,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,920,911,912,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,921,913,911,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,922,914,911,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,923,915,911,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,924,916,911,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,925,917,911,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,926,918,911,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,927,919,912,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,928,Grams per Metric Ton CO2e,1180,261,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,929,Grams per Metric Ton CO2e,1440,376,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,930,Grams per Metric Ton CO2e,-1170,1274,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,931,Grams per Metric Ton CO2e,2990,1044,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,932,Grams per Metric Ton CO2e,2730,2900,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,933,Grams per Metric Ton CO2e,2990,3260,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,934,Grams per Metric Ton CO2e,3250,3260,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,935,Grams per Metric Ton CO2e,2211,5676,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,936,Grams per Metric Ton CO2e,30,6698,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,937,Grams Pollutant per Gram CO2e Unit Converter,400,365,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,938,Grams Pollutant per Gram CO2e Unit Converter,1411,316,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,939,Grams Pollutant per Gram CO2e Unit Converter,-1333,1262,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,940,Grams Pollutant per Gram CO2e Unit Converter,2560,1249,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,941,Grams Pollutant per Gram CO2e Unit Converter,2710,3115,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,942,Grams Pollutant per Gram CO2e Unit Converter,3413,3248,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,943,Grams Pollutant per Gram CO2e Unit Converter,2961,3327,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,944,Grams Pollutant per Gram CO2e Unit Converter,2601,5421,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,945,Grams Pollutant per Gram CO2e Unit Converter,475,6835,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,946,One Year,100,2400,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,947,One Year,2330,2374,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,948,One Year,3161,3034,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,949,One Year,5057,2637,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,950,One Year,-290,1534,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,951,One Year,4710,528,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,952,One Year,1351,578,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,953,One Year,4228,1683,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,954,Grams per Metric Ton CO2e,3070,793,75,20,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,955,Grams Pollutant per Gram CO2e Unit Converter,2900,803,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,956,Grams per Metric Ton CO2e,4625,1102,75,20,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,957,Grams Pollutant per Gram CO2e Unit Converter,4985,1227,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,958,Grams per Metric Ton CO2e,3410,603,75,20,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,959,Grams Pollutant per Gram CO2e Unit Converter,3760,418,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,960,Grams per Metric Ton CO2e,1130,2274,75,20,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+10,961,Grams Pollutant per Gram CO2e Unit Converter,1120,2634,75,27,8,2,0,3,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
+1,962,928,32,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,963,929,34,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,964,930,74,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,965,931,158,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,966,932,251,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,967,934,254,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,968,933,258,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,969,935,911,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,970,936,322,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,971,936,320,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,972,937,32,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,973,938,34,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,974,939,74,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,975,940,158,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,976,941,251,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,977,942,254,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,978,943,258,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,979,944,911,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,980,945,320,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,981,945,322,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,982,946,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,983,947,483,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,984,948,254,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,985,949,604,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,986,950,82,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,987,951,449,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,988,952,34,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,989,953,554,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,990,954,443,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,991,955,443,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,992,956,549,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,993,957,549,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,994,958,700,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,995,959,700,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,996,960,721,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,997,961,721,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Industry - CHP
