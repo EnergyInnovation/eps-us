@@ -12979,6 +12979,10 @@ PolicyElements = (
   (("indst remanufacturing procurement","construction 41T43"),
     ("Schedule 1",(2025,0),(2026,0),(2050,1)),
   ),
+  (("indst steel converter scrap"),
+    ("Schedule 1",(2025,0),(2026,0),(2050,1)),
+    ("Schedule 2",(2025,0),(2026,0),(2029,0),(2035,1),(2050,1)),
+  ),
 )
 
 
@@ -13433,3 +13437,6 @@ if CheckForScheduleErrors() == 0:
 # NOTE (2026-12-07): appended 'indst remanufacturing' and 'indst remanufacturing procurement' (25 elements each, one
 # per Industry Category, for 'Share of Remanufacturing Potential Achieved' and 'Share of Remanufacturing Potential
 # Achieved in Government Purchases'). Schedules copy the industry policies with only a Schedule 1 entry.
+
+# NOTE (2026-12-07): appended 'indst steel converter scrap' (one element, for 'Additional Steel Converter Scrap Share'). Schedules copy 'indst steel scrap supply': Schedule 1 linear 2026-2050, Schedule 2 2029-2035, others
+# fall back to Schedule 1.
