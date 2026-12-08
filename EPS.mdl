@@ -3300,18 +3300,8 @@ BAU Binding Peak Hour for Reliability Additions[peak day electricity timeslice,H
 	|
 
 BAU Boolean Cost Driven Retirement Gate at Last Pass[Electricity Source]=
-	IF THEN ELSE(SUM(BAU Net Loss per Unit Capacity for Cost Driven Retirement[Electricity Source\
+	IF THEN ELSE(SUM(BAU Net Loss per Unit Capacity[Electricity Source\
 		,last pass!]) > 0, 1, 0)
-	~	Dmnl
-	~		|
-
-BAU Boolean Deep Unviable for Cost Driven Retirement[Electricity Source]=
-	Boolean Subject to Economic Retirement[Electricity Source]
-	* IF THEN ELSE(BAU Required Revenue for Breakeven Target[Electricity Source] > 0, 1,\
-		 0)
-	* IF THEN ELSE(BAU Last Year Cleared Viability Ratio for Cost Driven Retirement[Electricity Source\
-		]
-	  < DUVT Deep Unviability Threshold, 1, 0)
 	~	Dmnl
 	~		|
 
@@ -3322,15 +3312,6 @@ BAU Boolean Exclude Elec Exports from Elec Portfolio Stds[Clean Elec Requirement
 	   'B2*'
 	)
 	~	Dmnl [0,1,1]
-	~		|
-
-BAU Boolean Persistently Deep Unviable for Cost Driven Retirement[Electricity Source]\
-		=
-	BAU Boolean Deep Unviable for Cost Driven Retirement[Electricity Source]
-	* BAU Last Year Boolean Deep Unviable for Cost Driven Retirement[Electricity Source]
-	* BAU Two Years Prior Boolean Deep Unviable for Cost Driven Retirement[Electricity Source\
-		]
-	~	Dmnl
 	~		|
 
 BAU Boolean Plant Types that May Not be Built due to Having Been Retired to Zero[Electricity Source\
@@ -3381,7 +3362,7 @@ BAU Breakeven Capacity for Cost Driven Retirement[Electricity Source,Optimizatio
 		 ,Optimization Pass]), BAU Last Year Electricity Generation Capacity[Electricity Source\
 		]),BAU Last Year Electricity Generation Capacity[Electricity Source] * ZIDZ(1,BAU Viability Headroom Ratio for Cost Driven Retirement\
 		[Electricity Source ]) * MAX(0,ZIDZ(BAU Viability Ratio for Cost Driven Retirement[\
-		Electricity Source,Optimization Pass] - DUVT Deep Unviability Threshold,1 - DUVT Deep Unviability Threshold\
+		Electricity Source,Optimization Pass] - VRawNCBE Viability Ratio at which No Capacity Breaks Even,1 - VRawNCBE Viability Ratio at which No Capacity Breaks Even\
 		)))
 	~	MW
 	~		|
@@ -3394,8 +3375,8 @@ BAU Breakeven Capacity for Cost Driven Retirement Excluding Capacity Payment[Ele
 		[Electricity Source]),BAU Last Year Electricity Generation Capacity[Electricity Source\
 		] * ZIDZ(1,BAU Viability Headroom Ratio for Cost Driven Retirement[Electricity Source\
 		 ]) * MAX(0,ZIDZ(BAU Viability Ratio for Cost Driven Retirement Excluding Capacity Payment\
-		[Electricity Source,Optimization Pass,Clean Elec Requirement] - DUVT Deep Unviability Threshold\
-		,1 - DUVT Deep Unviability Threshold )))
+		[Electricity Source,Optimization Pass,Clean Elec Requirement] - VRawNCBE Viability Ratio at which No Capacity Breaks Even\
+		,1 - VRawNCBE Viability Ratio at which No Capacity Breaks Even )))
 	~	MW
 	~		|
 
@@ -4642,24 +4623,12 @@ BAU Change in Pending Cost Driven Retirements[Electricity Source]=
 
 BAU Change in Pending Cost Driven Retirements Excluding Capacity Payment[Electricity Source\
 		 ]= MAX(-BAU Pending Cost Driven Retirements Excluding Capacity Payment[Electricity Source\
-		 ], IF THEN ELSE(SUM(BAU Net Loss per Unit Capacity for Cost Driven Retirement Excluding Capacity Payment\
+		 ], IF THEN ELSE(SUM(BAU Net Loss per Unit Capacity Excluding Predicted Capacity Payment\
 		[Electricity Source,last pass!,CES]) > 0, 1, 0) * (SUM(BAU Desired Cost Driven Capacity Retirements Excluding Capacity Payment\
 		[Electricity Source,last pass!,CES]) - SUM(BAU Economic Capacity Retirements Excluding Capacity Payment\
-		[Electricity Source,last pass!,CES])) - (1 - IF THEN ELSE(SUM(BAU Net Loss per Unit Capacity for Cost Driven Retirement Excluding Capacity Payment\
+		[Electricity Source,last pass!,CES])) - (1 - IF THEN ELSE(SUM(BAU Net Loss per Unit Capacity Excluding Predicted Capacity Payment\
 		[Electricity Source,last pass!,CES]) > 0, 1, 0)) * BAU Pending Cost Driven Retirements Excluding Capacity Payment\
 		[Electricity Source ])/ One Year
-	~	MW/Year
-	~		|
-
-BAU Change in Unviable Fleet Retirement Schedule Base[Electricity Source]=
-	( BAU Newly Persistently Deep Unviable for Cost Driven Retirement[Electricity Source\
-		]
-	    * BAU Max Capacity that Can be Retired Economically by Plant Type[Electricity Source\
-		]
-	  - (1 - BAU Boolean Persistently Deep Unviable for Cost Driven Retirement[Electricity Source\
-		])
-	    * BAU Unviable Fleet Retirement Schedule Base[Electricity Source]
-	) / One Year
 	~	MW/Year
 	~		|
 
@@ -4674,14 +4643,6 @@ BAU Charging Availability Shadow Cost=
 	  0
 	)
 	~	$/vehicle
-	~		|
-
-BAU Cleared Viability Ratio for Cost Driven Retirement[Electricity Source]=
-	IF THEN ELSE(Time = INITIAL TIME,
-	  1,
-	  SUM(BAU Viability Ratio for Cost Driven Retirement[Electricity Source,last pass!])\
-		)
-	~	Dmnl
 	~		|
 
 BAU Compensation per Employee by ISIC Code[ISIC Code]=
@@ -5343,14 +5304,15 @@ BAU Desired Cost Driven Capacity Retirements[Electricity Source,Optimization Pas
 	BAU Relative Economic Retirement Pace by Plant Type[Electricity Source]
 	* (
 	IF THEN ELSE(Boolean Subject to Economic Retirement[Electricity Source] > 0
-	  :AND: BAU Net Loss per Unit Capacity for Cost Driven Retirement[Electricity Source\
+	  :AND: BAU Net Loss per Unit Capacity[Electricity Source\
 		,Optimization Pass] > 0,
 	  MIN(
 	    MAX(
 	      ZIDZ(BAU Cost Driven Retirement Gap[Electricity Source,Optimization Pass] * One Year\
 		,
 	        ATfER Adjustment Time for Economic Retirements[Electricity Source]),
-	      BAU Unviable Fleet Scheduled Retirement[Electricity Source]),
+	      MIN(BAU Cost Driven Retirement Gap[Electricity Source,Optimization Pass],
+	 MPPC Minimum Power Plant Capacity[Electricity Source])),
 	    MAX(
 	      MSoCRiaSY Maximum Share of Capacity Retired in a Single Year[Electricity Source\
 		]
@@ -5367,10 +5329,11 @@ BAU Desired Cost Driven Capacity Retirements Excluding Capacity Payment[Electric
 	BAU Relative Economic Retirement Pace by Plant Type[Electricity Source]
 	* (
  IF THEN ELSE(BAU Boolean Subject to Economic Retirement[Electricity Source] > 0 :AND:\
-		 BAU Net Loss per Unit Capacity for Cost Driven Retirement Excluding Capacity Payment\
+		 BAU Net Loss per Unit Capacity Excluding Predicted Capacity Payment\
 		[Electricity Source,Optimization Pass,Clean Elec Requirement] > 0,MIN( MAX( ZIDZ(BAU Cost Driven Retirement Gap Excluding Capacity Payment\
 		[Electricity Source,Optimization Pass,Clean Elec Requirement] * One Year,ATfER Adjustment Time for Economic Retirements\
-		[Electricity Source]),BAU Unviable Fleet Scheduled Retirement[Electricity Source]),\
+		[Electricity Source]),MIN(BAU Cost Driven Retirement Gap Excluding Capacity Payment[Electricity Source,Optimization Pass,Clean Elec Requirement],
+	 MPPC Minimum Power Plant Capacity[Electricity Source])),\
 		MAX( MSoCRiaSY Maximum Share of Capacity Retired in a Single Year[Electricity Source\
 		 ]* BAU Last Year Electricity Generation Capacity[Electricity Source],TURiaPY Typical Units Retired in a Peak Year\
 		[Electricity Source] * MPPC Minimum Power Plant Capacity[Electricity Source])), 0)
@@ -5669,7 +5632,7 @@ BAU Economic Capacity Retirements by Optimization Pass[Electricity Source,Optimi
 	  BAU Max Capacity that Can be Retired Economically by Plant Type[Electricity Source\
 		],
 	  QUANTUM(
-	    MIN(IF THEN ELSE(BAU Net Loss per Unit Capacity for Cost Driven Retirement[Electricity Source\
+	    MIN(IF THEN ELSE(BAU Net Loss per Unit Capacity[Electricity Source\
 		,Optimization Pass] > 0, 1, 0)
 	        * BAU Pending Cost Driven Retirements[Electricity Source]
 	        + BAU Desired Cost Driven Capacity Retirements[Electricity Source,Optimization Pass\
@@ -5688,7 +5651,7 @@ BAU Economic Capacity Retirements Excluding Capacity Payment[Electricity Source,
 		,Clean Elec Requirement]= IF THEN ELSE(BAU Desired Cost Driven Capacity Retirements Excluding Capacity Payment\
 		[Electricity Source,Optimization Pass,Clean Elec Requirement] > 0 :AND: BAU Max Capacity that Can be Retired Economically by Plant Type\
 		[Electricity Source ]< 2 * MPPC Minimum Power Plant Capacity[Electricity Source],BAU Max Capacity that Can be Retired Economically by Plant Type\
-		[Electricity Source ],QUANTUM( MIN(IF THEN ELSE(BAU Net Loss per Unit Capacity for Cost Driven Retirement Excluding Capacity Payment\
+		[Electricity Source ],QUANTUM( MIN(IF THEN ELSE(BAU Net Loss per Unit Capacity Excluding Predicted Capacity Payment\
 		[Electricity Source,Optimization Pass,Clean Elec Requirement] > 0, 1,0) * BAU Pending Cost Driven Retirements Excluding Capacity Payment\
 		[Electricity Source ]+ BAU Desired Cost Driven Capacity Retirements Excluding Capacity Payment\
 		[Electricity Source,Optimization Pass,Clean Elec Requirement],BAU Max Capacity that Can be Retired Economically by Plant Type\
@@ -7908,7 +7871,7 @@ BAU Generation Capacity Kept Online due to Predicted Capacity Payment[Electricit
 
 BAU Generation Capacity Reliant on Predicted Capacity Payment This Year[Electricity Source\
 		 ]= IF THEN ELSE(BAU Boolean Subject to Economic Retirement[Electricity Source] > 0\
-		 :AND: SUM(BAU Net Loss per Unit Capacity for Cost Driven Retirement Excluding Capacity Payment\
+		 :AND: SUM(BAU Net Loss per Unit Capacity Excluding Predicted Capacity Payment\
 		[Electricity Source,last pass!,CES]) > 0, MAX(0, SUM(BAU Cost Driven Retirement Gap Excluding Capacity Payment\
 		[Electricity Source,last pass!,CES]) - SUM(BAU Cost Driven Retirement Gap[Electricity Source\
 		,last pass!])), 0)
@@ -9221,19 +9184,6 @@ BAU Last Year Battery Storage Affecting Learning=
 	~	MW*hr
 	~		|
 
-BAU Last Year Boolean Deep Unviable for Cost Driven Retirement[Electricity Source]=
-	DELAY FIXED(BAU Boolean Deep Unviable for Cost Driven Retirement[Electricity Source]\
-		, 1, 0)
-	~	Dmnl
-	~		|
-
-BAU Last Year Boolean Persistently Deep Unviable for Cost Driven Retirement[Electricity Source\
-		]= DELAY FIXED (
-	BAU Boolean Persistently Deep Unviable for Cost Driven Retirement[Electricity Source\
-		], 1, 0)
-	~	Dmnl
-	~		|
-
 BAU Last Year Capacity and This Year Mandated Change in Capacity by Electricity Source\
 		[Electricity Source]=
 	BAU Last Year Electricity Generation Capacity[Electricity Source]
@@ -9291,12 +9241,6 @@ BAU Last Year CF Scaling Revenue per Unit Capacity for Cost Driven Retirement[El
 	DELAY FIXED(BAU CF Scaling Revenue per Unit Capacity for Cost Driven Retirement[Electricity Source\
 		], 1, 0)
 	~	$/MW
-	~		|
-
-BAU Last Year Cleared Viability Ratio for Cost Driven Retirement[Electricity Source]=
-	DELAY FIXED(BAU Cleared Viability Ratio for Cost Driven Retirement[Electricity Source\
-		], 1, 1)
-	~	Dmnl
 	~		|
 
 BAU Last Year CO2 Sequestered[CCS Sectors]= DELAY FIXED (
@@ -10864,19 +10808,6 @@ BAU Net Loss per Unit Capacity Excluding Predicted Capacity Payment[Electricity 
 	~	$/MW
 	~		|
 
-BAU Net Loss per Unit Capacity for Cost Driven Retirement[Electricity Source,Optimization Pass\
-		]=
-	BAU Net Loss per Unit Capacity[Electricity Source,Optimization Pass]
-	~	$/MW
-	~		|
-
-BAU Net Loss per Unit Capacity for Cost Driven Retirement Excluding Capacity Payment[\
-		Electricity Source,Optimization Pass,Clean Elec Requirement]=
-	BAU Net Loss per Unit Capacity Excluding Predicted Capacity Payment[Electricity Source\
-		,Optimization Pass,Clean Elec Requirement]
-	~	$/MW
-	~		|
-
 BAU New Capacity Added due to Elec Portfolio Stds for Hybrid Power Plants[Electricity Source\
 		,Clean Elec Requirement]=
 	BAU New Capacity Desired due to Cost Effectiveness for Hybrid Power Plants[Electricity Source\
@@ -11679,14 +11610,6 @@ BAU New Vehicles Last Year[Vehicle Type,Cargo Type,Vehicle Technology]= DELAY FI
 	1,
 	0)
 	~	vehicles/Year
-	~		|
-
-BAU Newly Persistently Deep Unviable for Cost Driven Retirement[Electricity Source]=
-	BAU Boolean Persistently Deep Unviable for Cost Driven Retirement[Electricity Source\
-		]
-	* (1 - BAU Last Year Boolean Persistently Deep Unviable for Cost Driven Retirement[Electricity Source\
-		])
-	~	Dmnl
 	~		|
 
 BAU Non Hybrid Demand Shifting Capacity in MW[Electricity Timeslice,Hour]=
@@ -15709,13 +15632,6 @@ BAU Two Year Average Wholesale Energy Market Costs=
 	~	$
 	~		|
 
-BAU Two Years Prior Boolean Deep Unviable for Cost Driven Retirement[Electricity Source\
-		]=
-	DELAY FIXED(BAU Last Year Boolean Deep Unviable for Cost Driven Retirement[Electricity Source\
-		], 1, 0)
-	~	Dmnl
-	~		|
-
 BAU Two Years Prior CF Scaling Revenue per Unit Capacity for Cost Driven Retirement[Electricity Source\
 		]=
 	DELAY FIXED(BAU Last Year CF Scaling Revenue per Unit Capacity for Cost Driven Retirement\
@@ -15843,26 +15759,6 @@ BAU Unmet Electricity Demand Summed Across Hours[Electricity Timeslice]=
 	~	MW*hr
 	~		~	:SUPPLEMENTARY 
 	|
-
-BAU Unviable Fleet Retirement Schedule Base[Electricity Source]= INTEG (
-	BAU Change in Unviable Fleet Retirement Schedule Base[Electricity Source],
-	0)
-	~	MW
-	~		|
-
-BAU Unviable Fleet Scheduled Retirement[Electricity Source]=
-	BAU Boolean Persistently Deep Unviable for Cost Driven Retirement[Electricity Source\
-		]
-	* ZIDZ(
-	    (BAU Unviable Fleet Retirement Schedule Base[Electricity Source]
-	     + BAU Newly Persistently Deep Unviable for Cost Driven Retirement[Electricity Source\
-		]
-	       * BAU Max Capacity that Can be Retired Economically by Plant Type[Electricity Source\
-		])
-	    * One Year,
-	    RSLfUF Retirement Schedule Length for Unviable Fleets[Electricity Source])
-	~	MW
-	~		|
 
 BAU Value Added by ISIC Code by Year[ISIC Code]=
 	BVAbIC BAU Value Added by ISIC Code[ISIC Code]
@@ -17842,17 +17738,8 @@ Boolean Ban New Power Plants This Year[Electricity Source]=
 	~		|
 
 Boolean Cost Driven Retirement Gate at Last Pass[Electricity Source]=
-	IF THEN ELSE(SUM(Net Loss per Unit Capacity for Cost Driven Retirement[Electricity Source\
+	IF THEN ELSE(SUM(Net Loss per Unit Capacity[Electricity Source\
 		,last pass!]) > 0, 1, 0)
-	~	Dmnl
-	~		|
-
-Boolean Deep Unviable for Cost Driven Retirement[Electricity Source]=
-	Boolean Subject to Economic Retirement[Electricity Source]
-	* IF THEN ELSE(Required Revenue for Breakeven Target[Electricity Source] > 0, 1, 0)
-	* IF THEN ELSE(Last Year Cleared Viability Ratio for Cost Driven Retirement[Electricity Source\
-		]
-	  < DUVT Deep Unviability Threshold, 1, 0)
 	~	Dmnl
 	~		|
 
@@ -17916,14 +17803,6 @@ Boolean Is Industry the Recipient of Funds by Policy[Industry Energy Efficiency 
 		the model (part of the definitions of the blue user-specified policies), \
 		so no external source is needed.
 	|
-
-Boolean Persistently Deep Unviable for Cost Driven Retirement[Electricity Source]=
-	Boolean Deep Unviable for Cost Driven Retirement[Electricity Source]
-	* Last Year Boolean Deep Unviable for Cost Driven Retirement[Electricity Source]
-	* Two Years Prior Boolean Deep Unviable for Cost Driven Retirement[Electricity Source\
-		]
-	~	Dmnl
-	~		|
 
 Boolean Plant Types that May Not be Built due to Having Been Retired to Zero[Electricity Source\
 		]=
@@ -19312,7 +19191,7 @@ Breakeven Capacity for Cost Driven Retirement[Electricity Source,Optimization Pa
 		 ,Optimization Pass]), Last Year Electricity Generation Capacity[Electricity Source\
 		]),Last Year Electricity Generation Capacity[Electricity Source] * ZIDZ(1,Viability Headroom Ratio for Cost Driven Retirement\
 		[Electricity Source ]) * MAX(0,ZIDZ(Viability Ratio for Cost Driven Retirement[Electricity Source\
-		,Optimization Pass ] - DUVT Deep Unviability Threshold,1 - DUVT Deep Unviability Threshold\
+		,Optimization Pass ] - VRawNCBE Viability Ratio at which No Capacity Breaks Even,1 - VRawNCBE Viability Ratio at which No Capacity Breaks Even\
 		)))
 	~	MW
 	~		|
@@ -19325,8 +19204,8 @@ Breakeven Capacity for Cost Driven Retirement Excluding Capacity Payment[Electri
 		[Electricity Source]),Last Year Electricity Generation Capacity[Electricity Source]\
 		 * ZIDZ(1,Viability Headroom Ratio for Cost Driven Retirement[Electricity Source ])\
 		 * MAX(0,ZIDZ(Viability Ratio for Cost Driven Retirement Excluding Capacity Payment\
-		[Electricity Source,Optimization Pass,Clean Elec Requirement] - DUVT Deep Unviability Threshold\
-		,1 - DUVT Deep Unviability Threshold )))
+		[Electricity Source,Optimization Pass,Clean Elec Requirement] - VRawNCBE Viability Ratio at which No Capacity Breaks Even\
+		,1 - VRawNCBE Viability Ratio at which No Capacity Breaks Even )))
 	~	MW
 	~		|
 
@@ -23944,10 +23823,10 @@ Change in Pending Cost Driven Retirements[Electricity Source]=
 
 Change in Pending Cost Driven Retirements Excluding Capacity Payment[Electricity Source\
 		 ]=MAX(-Pending Cost Driven Retirements Excluding Capacity Payment[Electricity Source\
-		],IF THEN ELSE(SUM(Net Loss per Unit Capacity for Cost Driven Retirement Excluding Capacity Payment\
+		],IF THEN ELSE(SUM(Net Loss per Unit Capacity Excluding Predicted Capacity Payment\
 		[Electricity Source,last pass!,CES]) > 0, 1, 0) * (SUM(Desired Cost Driven Capacity Retirements Excluding Capacity Payment\
 		[Electricity Source,last pass!,CES]) - SUM(Economic Capacity Retirements Excluding Capacity Payment\
-		[Electricity Source,last pass!,CES])) - (1 - IF THEN ELSE(SUM(Net Loss per Unit Capacity for Cost Driven Retirement Excluding Capacity Payment\
+		[Electricity Source,last pass!,CES])) - (1 - IF THEN ELSE(SUM(Net Loss per Unit Capacity Excluding Predicted Capacity Payment\
 		[Electricity Source,last pass!,CES]) > 0, 1, 0)) * Pending Cost Driven Retirements Excluding Capacity Payment\
 		[Electricity Source] ) / One Year
 	~	MW/Year
@@ -24401,17 +24280,6 @@ Change in Transportation Sector Pollutant Emissions[Pollutant]=
 	~		~	:SUPPLEMENTARY 
 	|
 
-Change in Unviable Fleet Retirement Schedule Base[Electricity Source]=
-	( Newly Persistently Deep Unviable for Cost Driven Retirement[Electricity Source]
-	    * Max Capacity that Can be Retired Economically by Plant Type[Electricity Source\
-		]
-	  - (1 - Boolean Persistently Deep Unviable for Cost Driven Retirement[Electricity Source\
-		])
-	    * Unviable Fleet Retirement Schedule Base[Electricity Source]
-	) / One Year
-	~	MW/Year
-	~		|
-
 Change in VAT or Sales Tax Collected on Revenue of Nonenergy ISIC Codes[ISIC Code] :EXCEPT:\
 		 [Industry Category ISIC Code]=
 	(
@@ -24770,13 +24638,6 @@ Clean Electricity Std Percentage=
 	~	This is the percentage of power demand that must be met by qualifying \
 		renewable sources.
 	|
-
-Cleared Viability Ratio for Cost Driven Retirement[Electricity Source]=
-	IF THEN ELSE(Time = INITIAL TIME,
-	  1,
-	  SUM(Viability Ratio for Cost Driven Retirement[Electricity Source,last pass!]))
-	~	Dmnl
-	~		|
 
 CO2 Abated by Improved Forest Management This Year=
 	Land Area Newly Affected by Policy[land forest management] * One Year
@@ -26534,14 +26395,15 @@ Desired Cost Driven Capacity Retirements[Electricity Source,Optimization Pass]=
 	Relative Economic Retirement Pace by Plant Type[Electricity Source]
 	* (
 	IF THEN ELSE(Boolean Subject to Economic Retirement[Electricity Source] > 0
-	  :AND: Net Loss per Unit Capacity for Cost Driven Retirement[Electricity Source,Optimization Pass\
+	  :AND: Net Loss per Unit Capacity[Electricity Source,Optimization Pass\
 		] > 0,
 	  MIN(
 	    MAX(
 	      ZIDZ(Cost Driven Retirement Gap[Electricity Source,Optimization Pass] * One Year\
 		,
 	        ATfER Adjustment Time for Economic Retirements[Electricity Source]),
-	      Unviable Fleet Scheduled Retirement[Electricity Source]),
+	      MIN(Cost Driven Retirement Gap[Electricity Source,Optimization Pass],
+	 MPPC Minimum Power Plant Capacity[Electricity Source])),
 	    MAX(
 	      MSoCRiaSY Maximum Share of Capacity Retired in a Single Year[Electricity Source\
 		]
@@ -26557,10 +26419,11 @@ Desired Cost Driven Capacity Retirements Excluding Capacity Payment[Electricity 
 		 ,Optimization Pass,Clean Elec Requirement]=
 	Relative Economic Retirement Pace by Plant Type[Electricity Source]
 	* (
- IF THEN ELSE(Boolean Subject to Economic Retirement[Electricity Source] > 0 :AND: Net Loss per Unit Capacity for Cost Driven Retirement Excluding Capacity Payment\
+ IF THEN ELSE(Boolean Subject to Economic Retirement[Electricity Source] > 0 :AND: Net Loss per Unit Capacity Excluding Predicted Capacity Payment\
 		[Electricity Source,Optimization Pass,Clean Elec Requirement] > 0,MIN( MAX( ZIDZ(Cost Driven Retirement Gap Excluding Capacity Payment\
 		[Electricity Source,Optimization Pass,Clean Elec Requirement] * One Year,ATfER Adjustment Time for Economic Retirements\
-		[Electricity Source]),Unviable Fleet Scheduled Retirement[Electricity Source]),MAX(\
+		[Electricity Source]),MIN(Cost Driven Retirement Gap Excluding Capacity Payment[Electricity Source,Optimization Pass,Clean Elec Requirement],
+	 MPPC Minimum Power Plant Capacity[Electricity Source])),MAX(\
 		 MSoCRiaSY Maximum Share of Capacity Retired in a Single Year[Electricity Source ]*\
 		 Last Year Electricity Generation Capacity[Electricity Source],TURiaPY Typical Units Retired in a Peak Year\
 		[Electricity Source] * MPPC Minimum Power Plant Capacity[Electricity Source])), 0)
@@ -27568,9 +27431,9 @@ Duration Multiplier for Subsidies per Unit Electricity Output[Electricity Source
 	~	Dmnl
 	~		|
 
-DUVT Deep Unviability Threshold=
+VRawNCBE Viability Ratio at which No Capacity Breaks Even=
 	GET DIRECT CONSTANTS(
-	   'InputData/elec/DUVT/DUVT.csv',
+	   'InputData/elec/VRawNCBE/VRawNCBE.csv',
 	   ',',
 	   'B2'
 	)
@@ -27592,7 +27455,7 @@ Economic Capacity Retirements by Optimization Pass[Electricity Source,Optimizati
 	        < 2 * MPPC Minimum Power Plant Capacity[Electricity Source],
 	  Max Capacity that Can be Retired Economically by Plant Type[Electricity Source],
 	  QUANTUM(
-	    MIN(IF THEN ELSE(Net Loss per Unit Capacity for Cost Driven Retirement[Electricity Source\
+	    MIN(IF THEN ELSE(Net Loss per Unit Capacity[Electricity Source\
 		,Optimization Pass] > 0, 1, 0)
 	        * Pending Cost Driven Retirements[Electricity Source]
 	        + Desired Cost Driven Capacity Retirements[Electricity Source,Optimization Pass\
@@ -27611,7 +27474,7 @@ Economic Capacity Retirements Excluding Capacity Payment[Electricity Source,Opti
 		,Clean Elec Requirement]= IF THEN ELSE(Desired Cost Driven Capacity Retirements Excluding Capacity Payment\
 		[Electricity Source,Optimization Pass,Clean Elec Requirement] > 0 :AND: Max Capacity that Can be Retired Economically by Plant Type\
 		[Electricity Source ]< 2 * MPPC Minimum Power Plant Capacity[Electricity Source],Max Capacity that Can be Retired Economically by Plant Type\
-		[Electricity Source],QUANTUM( MIN(IF THEN ELSE(Net Loss per Unit Capacity for Cost Driven Retirement Excluding Capacity Payment\
+		[Electricity Source],QUANTUM( MIN(IF THEN ELSE(Net Loss per Unit Capacity Excluding Predicted Capacity Payment\
 		[Electricity Source,Optimization Pass,Clean Elec Requirement] > 0, 1,0) * Pending Cost Driven Retirements Excluding Capacity Payment\
 		[Electricity Source ] + Desired Cost Driven Capacity Retirements Excluding Capacity Payment\
 		[Electricity Source,Optimization Pass,Clean Elec Requirement],Max Capacity that Can be Retired Economically by Plant Type\
@@ -33055,7 +32918,7 @@ Generation Capacity Kept Online due to Predicted Capacity Payment[Electricity So
 
 Generation Capacity Reliant on Predicted Capacity Payment This Year[Electricity Source\
 		 ]=IF THEN ELSE(Boolean Subject to Economic Retirement[Electricity Source] > 0 :AND:\
-		 SUM(Net Loss per Unit Capacity for Cost Driven Retirement Excluding Capacity Payment\
+		 SUM(Net Loss per Unit Capacity Excluding Predicted Capacity Payment\
 		[Electricity Source,last pass!,CES]) > 0, MAX(0, SUM(Cost Driven Retirement Gap Excluding Capacity Payment\
 		[Electricity Source,last pass!,CES]) - SUM(Cost Driven Retirement Gap[Electricity Source\
 		,last pass!])), 0)
@@ -37565,19 +37428,6 @@ Last Year BAU Percent Change in Fuel Production from Calculated Fuel Demand[Indu
 	~	Dmnl
 	~		|
 
-Last Year Boolean Deep Unviable for Cost Driven Retirement[Electricity Source]=
-	DELAY FIXED(Boolean Deep Unviable for Cost Driven Retirement[Electricity Source], 1,\
-		 0)
-	~	Dmnl
-	~		|
-
-Last Year Boolean Persistently Deep Unviable for Cost Driven Retirement[Electricity Source\
-		]=
-	DELAY FIXED(Boolean Persistently Deep Unviable for Cost Driven Retirement[Electricity Source\
-		], 1, 0)
-	~	Dmnl
-	~		|
-
 Last Year Capacity and This Year Mandated Change in Capacity by Electricity Source[Electricity Source\
 		]=
 	Last Year Electricity Generation Capacity[Electricity Source]
@@ -37708,12 +37558,6 @@ Last Year Change in National Debt Interest Received by Cash Flow Entity[Cash Flo
 	1,
 	0)
 	~	$
-	~		|
-
-Last Year Cleared Viability Ratio for Cost Driven Retirement[Electricity Source]=
-	DELAY FIXED(Cleared Viability Ratio for Cost Driven Retirement[Electricity Source], \
-		1, 1)
-	~	Dmnl
 	~		|
 
 Last Year CO2 Sequestered[CCS Sectors]= DELAY FIXED (
@@ -41248,19 +41092,6 @@ Net Loss per Unit Capacity Excluding Predicted Capacity Payment[Electricity Sour
 	~	$/MW
 	~		|
 
-Net Loss per Unit Capacity for Cost Driven Retirement[Electricity Source,Optimization Pass\
-		]=
-	Net Loss per Unit Capacity[Electricity Source,Optimization Pass]
-	~	$/MW
-	~		|
-
-Net Loss per Unit Capacity for Cost Driven Retirement Excluding Capacity Payment[Electricity Source\
-		,Optimization Pass,Clean Elec Requirement]=
-	Net Loss per Unit Capacity Excluding Predicted Capacity Payment[Electricity Source,Optimization Pass\
-		,Clean Elec Requirement]
-	~	$/MW
-	~		|
-
 New and Retrofit Generation Capacity[Electricity Source]=
 	New Generation Capacity Excluding Retrofit Capacity[Electricity Source]
 	+ Retrofit Capacity after Quantization[Electricity Source]
@@ -42287,13 +42118,6 @@ New Vehicles Last Year[Vehicle Type,Cargo Type,Vehicle Technology]= DELAY FIXED 
 	1,
 	0)
 	~	vehicles/Year
-	~		|
-
-Newly Persistently Deep Unviable for Cost Driven Retirement[Electricity Source]=
-	Boolean Persistently Deep Unviable for Cost Driven Retirement[Electricity Source]
-	* (1 - Last Year Boolean Persistently Deep Unviable for Cost Driven Retirement[Electricity Source\
-		])
-	~	Dmnl
 	~		|
 
 NGPS industry fuel within all fuels:
@@ -50804,15 +50628,6 @@ RPSDbS RPS Percentages by Subregion[Subregion,Future Year]=
 		Settings[RPS] is enabled.
 	|
 
-RSLfUF Retirement Schedule Length for Unviable Fleets[Electricity Source]=
-	GET DIRECT CONSTANTS(
-	   'InputData/elec/RSLfUF/RSLfUF.csv',
-	   ',',
-	   'B2*'
-	)
-	~	Year
-	~		|
-
 RTMF Recipient Transportation Mode Fractions[passenger,Vehicle Type,Target Vehicle Type\
 		]=
 	GET DIRECT CONSTANTS(
@@ -51787,29 +51602,8 @@ SoESCaOMCbIC Share of Electricity Sector Variable OM Costs by ISIC Code[Electric
 
 SoFCtMbCtPR Share of Forward Costs that Must Be Covered to Prevent Retirement[Electricity Source\
 		]=
-	SoCtICoS Share of Capacity that Is Cost of Service[Electricity Source]
-	* SoFCtMbCtPRCoS Share of Forward Costs that Must Be Covered to Prevent Retirement for Cost of Service Plants\
-		[Electricity Source]
-	+ (1 - SoCtICoS Share of Capacity that Is Cost of Service[Electricity Source])
-	* SoFCtMbCtPRM Share of Forward Costs that Must Be Covered to Prevent Retirement for Merchant Plants\
-		[Electricity Source]
-	~	Dmnl
-	~		|
-
-SoFCtMbCtPRCoS Share of Forward Costs that Must Be Covered to Prevent Retirement for Cost of Service Plants\
-		[Electricity Source]=
 	GET DIRECT CONSTANTS(
-	   'InputData/elec/SoFCtMbCtPRCoS/SoFCtMbCtPRCoS.csv',
-	   ',',
-	   'B2*'
-	)
-	~	Dmnl
-	~		|
-
-SoFCtMbCtPRM Share of Forward Costs that Must Be Covered to Prevent Retirement for Merchant Plants\
-		[Electricity Source]=
-	GET DIRECT CONSTANTS(
-	   'InputData/elec/SoFCtMbCtPRM/SoFCtMbCtPRM.csv',
+	   'InputData/elec/SoFCtMbCtPR/SoFCtMbCtPR.csv',
 	   ',',
 	   'B2*'
 	)
@@ -56207,12 +56001,6 @@ Two Year Average Wholesale Energy Market Costs=
 	~	$
 	~		|
 
-Two Years Prior Boolean Deep Unviable for Cost Driven Retirement[Electricity Source]=
-	DELAY FIXED(Last Year Boolean Deep Unviable for Cost Driven Retirement[Electricity Source\
-		], 1, 0)
-	~	Dmnl
-	~		|
-
 Two Years Prior CF Scaling Revenue per Unit Capacity for Cost Driven Retirement[Electricity Source\
 		]=
 	DELAY FIXED(Last Year CF Scaling Revenue per Unit Capacity for Cost Driven Retirement\
@@ -56355,25 +56143,6 @@ Unmet Electricity Demand Summed Across Hours[Electricity Timeslice]=
 	~	MW*hr
 	~		~	:SUPPLEMENTARY 
 	|
-
-Unviable Fleet Retirement Schedule Base[Electricity Source]= INTEG (
-	Change in Unviable Fleet Retirement Schedule Base[Electricity Source],
-	0)
-	~	MW
-	~		|
-
-Unviable Fleet Scheduled Retirement[Electricity Source]=
-	Boolean Persistently Deep Unviable for Cost Driven Retirement[Electricity Source]
-	* ZIDZ(
-	    (Unviable Fleet Retirement Schedule Base[Electricity Source]
-	     + Newly Persistently Deep Unviable for Cost Driven Retirement[Electricity Source\
-		]
-	       * Max Capacity that Can be Retired Economically by Plant Type[Electricity Source\
-		])
-	    * One Year,
-	    RSLfUF Retirement Schedule Length for Unviable Fleets[Electricity Source])
-	~	MW
-	~		|
 
 URPbIC Union Representation Percentage by ISIC Code[ISIC Code]=
 	GET DIRECT CONSTANTS(
@@ -61161,7 +60930,7 @@ For power plant types with zero capacity, we have to estimate energy market reve
 12,815,0,-11428,1535,229,50,8,135,0,4,-1,0,0,0,-1--1--1,255-255-128,|||0-0-0,0,0,0,0,0,0
 Actual revenue for electricity producers (e.g., for feeding into the I/O model) is calculated in the various EPS sectors demanding electricity.  This section of the model calculates estimated revenue based on data available to electricity producers (in this EPS sector) and is used to decide what types of plants would be cost-effective to build.
 1,816,363,2,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,817,SoFCtMbCtPR Share of Forward Costs that Must Be Covered to Prevent Retirement,-2087,268,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,817,SoFCtMbCtPR Share of Forward Costs that Must Be Covered to Prevent Retirement,-2087,268,75,30,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||128-128-128,0,0,0,0,0,0
 1,818,817,499,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,819,Carbon Price Credit per MWh,-4054,783,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,820,Metric Tons CO2 Stored per MWh,-3849,783,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -63636,8 +63405,6 @@ This adjustment is only for historical years where capacity is hard coded, so it
 1,3227,3226,501,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,3228,One Year,51,825,41,11,8,130,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3229,3228,501,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-10,3230,Unviable Fleet Scheduled Retirement,-168,891,70,19,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-1,3231,3230,501,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,3232,ATfER Adjustment Time for Economic Retirements,155,1569,87,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3233,3232,2455,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,3234,Boolean Subject to Economic Retirement,252,1645,73,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -63758,18 +63525,7 @@ This adjustment is only for historical years where capacity is hard coded, so it
 1,3349,3348,3335,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
 10,3350,Two Years Prior CF Scaling Revenue per Unit Capacity for Cost Driven Retirement,-1564,905,97,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 1,3351,3350,3335,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,3352,DUVT Deep Unviability Threshold,-1114,499,67,19,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,3353,RSLfUF Retirement Schedule Length for Unviable Fleets,-168,998,64,28,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,3354,3353,3230,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,3355,Boolean Persistently Deep Unviable for Cost Driven Retirement,-608,891,84,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-1,3356,3355,3230,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3357,385,3230,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,3358,Newly Persistently Deep Unviable for Cost Driven Retirement,-608,1067,80,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-1,3359,3358,3230,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,3360,One Year,-326,648,41,11,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3361,3360,3230,0,1,0,0,2,0,0,-1--1--1,|||0-0-0,1|(0,0)|
-10,3362,Unviable Fleet Retirement Schedule Base,-168,1150,66,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-1,3363,3362,3230,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
+10,3352,VRawNCBE Viability Ratio at which No Capacity Breaks Even,-1114,499,67,19,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||128-128-128,0,0,0,0,0,0
 1,3364,817,3223,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
 10,3365,Fleet Average Generation Hours for Cost Driven Retirement,-1564,1100,82,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 1,3366,3365,3340,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
@@ -63781,32 +63537,6 @@ This adjustment is only for historical years where capacity is hard coded, so it
 1,3372,3367,3369,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
 1,3373,3344,3346,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
 1,3374,3346,3350,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,3375,Boolean Deep Unviable for Cost Driven Retirement,-608,568,86,19,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-1,3376,3375,3355,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,3377,Last Year Boolean Deep Unviable for Cost Driven Retirement,-608,697,80,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-1,3378,3377,3355,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,3379,Two Years Prior Boolean Deep Unviable for Cost Driven Retirement,-608,782,82,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-1,3380,3379,3355,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,3381,Change in Unviable Fleet Retirement Schedule Base,-608,1150,83,19,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-1,3382,3381,3362,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3383,3355,3358,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,3384,Last Year Boolean Persistently Deep Unviable for Cost Driven Retirement,-608,972,99,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-1,3385,3384,3358,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,3386,Last Year Cleared Viability Ratio for Cost Driven Retirement,-890,568,87,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-1,3387,3386,3375,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3388,3333,3375,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3389,3375,3377,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3390,3355,3384,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,3391,Cleared Viability Ratio for Cost Driven Retirement,-890,675,83,19,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-1,3392,3391,3386,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3393,3355,3381,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3394,3358,3381,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,3395,One Year,-755,1150,41,11,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3396,3395,3381,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3397,3362,3381,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3398,3338,3391,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,3399,Max Capacity that Can be Retired Economically by Plant Type,-608,1247,95,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3400,3399,3381,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3401,Last Year Electricity Generation by Type,-1564,1019,70,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3402,3401,3365,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3403,Predicted Capacity Payment by Plant Type for Existing Plants,-1114,884,85,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -63821,7 +63551,6 @@ This adjustment is only for historical years where capacity is hard coded, so it
 10,3412,Breakeven Capacity for Cost Driven Retirement,173,1153,81,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3413,3412,3407,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,3414,3333,3338,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,3415,3377,3379,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,3416,501,354,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3417,Planned and Policy Mandated Capacity Retirements,890,796,66,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3418,3417,389,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
@@ -63849,8 +63578,6 @@ This adjustment is only for historical years where capacity is hard coded, so it
 1,3440,3439,3336,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3441,Maximum Capacity Factor after RAF,-1114,1189,67,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3442,3441,3336,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,3443,Boolean Subject to Economic Retirement,-608,442,73,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3444,3443,3375,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3445,Last Year Electricity Generation Capacity,327,1089,70,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3446,3445,3407,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3447,Boolean Subject to Economic Retirement,270,825,73,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -63859,7 +63586,7 @@ This adjustment is only for historical years where capacity is hard coded, so it
 10,3450,Breakeven Capacity for Cost Driven Retirement Excluding Capacity Payment,-1114,1711,90,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 10,3451,Required Revenue for Breakeven Target,-1114,1518,80,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,3452,Viability Headroom Ratio for Cost Driven Retirement,-1114,1900,91,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,3453,DUVT Deep Unviability Threshold,-1114,1380,72,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,3453,VRawNCBE Viability Ratio at which No Capacity Breaks Even,-1114,1380,72,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,3454,Last Year Electricity Generation Capacity,-1114,1834,88,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,3455,Last Year Electricity Generation Capacity,-55,1561,88,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,3456,MPPC Minimum Power Plant Capacity,463,1906,82,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -63898,12 +63625,6 @@ This adjustment is only for historical years where capacity is hard coded, so it
 1,3489,3474,1258,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3490,Capacity Retirements from Selected Schedule before Netting,-361,350,90,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3491,3490,191,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-10,3492,SoCtICoS Share of Capacity that Is Cost of Service,-1843,346,76,28,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,3493,3492,817,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-10,3494,SoFCtMbCtPRCoS Share of Forward Costs that Must Be Covered to Prevent Retirement for Cost of Service Plants,-2304,344,126,28,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,3495,3494,817,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-10,3496,SoFCtMbCtPRM Share of Forward Costs that Must Be Covered to Prevent Retirement for Merchant Plants,-2304,264,125,28,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,3497,3496,817,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,3498,New Plant Capacity Factor Scaling for Merchant Entry,-10530,1535,87,19,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 1,3499,3498,824,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,3500,Kept Online Capacity Pool due to Predicted Capacity Payment,1754,1339,86,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
@@ -64099,8 +63820,6 @@ Netting Scheduled Retirements against Economic Retirements
 1,3687,3683,3684,1,0,0,0,0,0,0,-1--1--1,,1|(823,1725)|
 1,3688,3684,3683,1,0,0,0,0,128,0,-1--1--1,,1|(828,1696)|
 1,3689,3684,2453,1,0,0,0,0,128,0,-1--1--1,,1|(698,1773)|
-10,3690,Time,-890,713,26,11,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3691,3690,3391,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,3692,One Year,713,1645,41,11,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3693,3692,3683,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,3694,Share of Electricity Generation Capacity Built This Year,-12157,740,82,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -64113,14 +63832,8 @@ Netting Scheduled Retirements against Economic Retirements
 1,3701,3699,1968,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3702,TACFMfPBTY Time Adjusted Capacity Factor Multiplier for Plants Built This Year,-11863,502,105,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3703,3702,1930,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,3704,INITIAL TIME,-890,738,60,11,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3705,3704,3391,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,3706,Unviable Fleet Scheduled Retirement,154,1800,74,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3707,3706,2455,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3708,Variable Subsidies per Unit Capacity,-1769,757,64,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3709,3708,3344,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,3710,DUVT Deep Unviability Threshold,-608,504,72,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3711,3710,3375,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3712,Tolerance,-4970,2966,41,11,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3713,3712,2947,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,3714,Tolerance,-7003,2972,41,11,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -64671,11 +64384,11 @@ Curtailing Expected Guaranteed Dispatch for the Credit Searches
 1,4252,4251,563,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
 1,4253,4207,2289,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
 1,4254,4211,2282,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,4255,Net Loss per Unit Capacity for Cost Driven Retirement,-1899,516,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,4256,Net Loss per Unit Capacity for Cost Driven Retirement Excluding Capacity Payment,-1769,1711,100,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,4257,Net Loss per Unit Capacity for Cost Driven Retirement,34,1085,88,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,4258,Net Loss per Unit Capacity for Cost Driven Retirement,481,598,88,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,4259,Net Loss per Unit Capacity for Cost Driven Retirement Excluding Capacity Payment,1754,1441,102,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,4255,Net Loss per Unit Capacity,-1899,516,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,4256,Net Loss per Unit Capacity Excluding Predicted Capacity Payment,-1769,1711,100,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,4257,Net Loss per Unit Capacity,34,1085,88,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,4258,Net Loss per Unit Capacity,481,598,88,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,4259,Net Loss per Unit Capacity Excluding Predicted Capacity Payment,1754,1441,102,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,4260,Expected RPS Qualifying Hourly Output Lost to Economic Retirements by Optimization Pass,-5893,3090,111,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 10,4261,Economic Capacity Retirements Excluding Capacity Payment,-5898,3149,95,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,4262,Elec Portfolio Qualifying Sources,-5898,3014,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -64694,8 +64407,6 @@ Curtailing Expected Guaranteed Dispatch for the Credit Searches
 10,4275,RPS Credit Price by Optimization Pass,-1337,349,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,4276,Last Year Optimized CES Credit Price,-1610,429,75,19,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 10,4277,Optimized CES Credit Price,-1604,364,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,4278,499,4255,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,4279,2452,4256,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,4280,4257,501,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,4281,4258,3423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,4282,4256,2455,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
@@ -65007,7 +64718,7 @@ Tracking Cost of Service Capacity and Its Retirement Pace
 10,4578,Change in Cost of Service Electricity Generation Capacity,1037,425,75,27,40,3,0,0,-1,0,0,0,0,0,0,0,0,0
 10,4579,Electricity Generation Capacity,1037,253,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
 10,4580,Cost of Service Electricity Generation Capacity,777,425,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,4581,SoCtICoS Share of Capacity that Is Cost of Service,777,253,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,4581,SoCtICoS Share of Capacity that Is Cost of Service,777,253,75,27,8,3,0,4,-1,0,0,0,-1--1--1,255-128-192,|||128-128-128,0,0,0,0,0,0
 10,4582,New and Retrofit Generation Capacity,1297,253,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
 10,4583,Cost of Service Share of Last Year Electricity Generation Capacity,1198,505,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,4584,Retiring Generation Capacity,777,138,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
@@ -68380,47 +68091,7 @@ Capacity Construction Caps
 1,3146,3145,3127,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3147,BAU Last Year Electricity Generation Capacity,4306,-1066,68,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3148,3147,3127,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,3149,BAU Last Year Cleared Viability Ratio for Cost Driven Retirement,4306,-1483,96,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,3150,BAU Cleared Viability Ratio for Cost Driven Retirement,4306,-1355,72,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-1,3151,3126,3150,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3152,3150,3149,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,3153,BAU Boolean Deep Unviable for Cost Driven Retirement,4540,-1489,80,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,3154,BAU Last Year Boolean Deep Unviable for Cost Driven Retirement,4540,-1350,79,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,3155,BAU Two Years Prior Boolean Deep Unviable for Cost Driven Retirement,4540,-1254,101,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,3156,BAU Boolean Persistently Deep Unviable for Cost Driven Retirement,4540,-1114,83,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,3157,BAU Last Year Boolean Persistently Deep Unviable for Cost Driven Retirement,4540,-1018,96,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,3158,BAU Newly Persistently Deep Unviable for Cost Driven Retirement,4540,-919,78,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,3159,BAU Change in Unviable Fleet Retirement Schedule Base,4540,-819,83,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,3160,BAU Max Capacity that Can be Retired Economically by Plant Type,4540,-732,98,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,3161,One Year,4341,-829,41,11,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3162,3161,3159,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3163,3160,3159,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,3164,3149,3153,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3165,3128,3153,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
 10,3166,BAU Boolean Subject to Economic Retirement,3625,-1588,81,19,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3167,3155,3156,0,1,0,0,0,64,0,-1--1--1,,1|(0,0)|
-1,3168,3154,3156,0,1,0,0,0,64,0,-1--1--1,,1|(0,0)|
-1,3169,3153,3156,0,1,0,0,0,64,0,-1--1--1,,1|(0,0)|
-1,3170,3156,3158,0,1,0,0,0,64,0,-1--1--1,,1|(0,0)|
-1,3171,3156,3159,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,3172,3158,3159,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,3173,3157,3158,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,3174,3156,3157,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,3175,3153,3154,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,3176,3154,3155,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,3177,Boolean Subject to Economic Retirement,4540,-1560,73,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3178,3177,3153,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,3179,BAU Unviable Fleet Scheduled Retirement,5032,-1219,70,19,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,3180,RSLfUF Retirement Schedule Length for Unviable Fleets,5032,-944,65,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3181,3180,3179,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3182,3156,3179,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3183,217,3179,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3184,3158,3179,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,3185,BAU Unviable Fleet Retirement Schedule Base,5032,-819,83,19,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-1,3186,3185,3179,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,3187,One Year,5032,-1079,41,11,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3188,3187,3179,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3189,3159,3185,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
 10,3190,ATfER Adjustment Time for Economic Retirements,5427,-1326,87,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,3191,MSoCRiaSY Maximum Share of Capacity Retired in a Single Year,5427,-1405,96,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,3192,TURiaPY Typical Units Retired in a Peak Year,5427,-1486,78,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -68455,7 +68126,7 @@ Capacity Construction Caps
 1,3221,3219,203,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3222,BAU Viability Ratio for Cost Driven Retirement Excluding Capacity Payment,4064,-531,92,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 10,3223,BAU Breakeven Capacity for Cost Driven Retirement Excluding Capacity Payment,4064,-426,95,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
-10,3224,DUVT Deep Unviability Threshold,4066,-662,72,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,3224,VRawNCBE Viability Ratio at which No Capacity Breaks Even,4066,-662,72,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,3225,BAU Required Revenue for Breakeven Target,4061,-601,82,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,3226,BAU Last Year Electricity Generation Capacity,4061,-223,68,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,3227,BAU Viability Headroom Ratio for Cost Driven Retirement,4061,-119,86,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -68653,16 +68324,12 @@ New Entrant Dispatch Cost for Entry Predictions
 1,3417,3349,217,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3418,SoFCtMbCtPR Share of Forward Costs that Must Be Covered to Prevent Retirement,5427,-216,104,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3419,3418,2965,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-1,3420,3179,265,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-1,3421,3185,3159,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,3422,One Year,3395,1407,41,11,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3423,3422,2918,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,3424,BAU Capacity Supply Curve Parameters by Power Plant Type,1397,799,91,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3425,3424,3381,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3426,BAU Uncredited Binding Hour Bid Electricity Capacity Factors for Reliability by Plant Type,1840,340,112,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3427,3426,1610,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,3428,DUVT Deep Unviability Threshold,4297,-1626,72,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3429,3428,3153,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3430,BAU Change in Pending Cost Driven Retirements Excluding Capacity Payment,6138,-426,100,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 10,3431,BAU Pending Cost Driven Retirements Excluding Capacity Payment,6368,-426,95,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 1,3432,2231,3430,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
@@ -68670,10 +68337,6 @@ New Entrant Dispatch Cost for Entry Predictions
 1,3434,3430,3431,1,0,0,0,0,0,0,-1--1--1,,1|(6253,-412)|
 1,3435,3431,3430,1,0,0,0,0,128,0,-1--1--1,,1|(6258,-441)|
 1,3436,3431,2232,1,0,0,0,0,128,0,-1--1--1,,1|(6103,-364)|
-10,3437,INITIAL TIME,4306,-1308,60,11,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3438,3437,3150,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-10,3439,Time,4306,-1308,26,11,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3440,3439,3150,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,3441,One Year,6138,-499,41,11,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3442,3441,3430,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,3443,BAU Total Qualifying CES Electricity Demand by Hour After Demand Altering Technologies,-4353,6314,107,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -68690,10 +68353,8 @@ New Entrant Dispatch Cost for Entry Predictions
 1,3454,3452,1743,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3455,BAU Variable Subsidies per Unit Capacity,3818,-1410,58,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3456,3455,3096,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,3457,DUVT Deep Unviability Threshold,4306,-1169,72,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,3457,VRawNCBE Viability Ratio at which No Capacity Breaks Even,4306,-1169,72,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3458,3457,3127,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,3459,BAU Unviable Fleet Scheduled Retirement,5630,-517,74,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,3460,3459,2231,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,3461,Tolerance,-188,795,41,11,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,3462,3461,2687,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 10,3463,Tolerance,-2314,795,41,11,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -69245,12 +68906,12 @@ Curtailing Expected Guaranteed Dispatch for the Credit Searches (BAU)
 1,4002,3958,2150,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
 10,4003,BAU Electricity Imports by Hour,-3219,508,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,4004,4003,2145,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,4005,BAU Net Loss per Unit Capacity for Cost Driven Retirement,3328,-1221,75,30,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,4006,BAU Net Loss per Unit Capacity for Cost Driven Retirement Excluding Capacity Payment,3326,-426,102,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,4007,BAU Net Loss per Unit Capacity for Cost Driven Retirement,5209,-1131,89,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,4008,BAU Net Loss per Unit Capacity for Cost Driven Retirement,5838,-1471,89,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,4009,BAU Net Loss per Unit Capacity for Cost Driven Retirement Excluding Capacity Payment,6992,-648,107,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,4010,BAU Net Loss per Unit Capacity for Cost Driven Retirement,6056,-1406,95,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,4005,BAU Net Loss per Unit Capacity,3328,-1221,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,4006,BAU Net Loss per Unit Capacity Excluding Predicted Capacity Payment,3326,-426,102,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,4007,BAU Net Loss per Unit Capacity,5209,-1131,89,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,4008,BAU Net Loss per Unit Capacity,5838,-1471,89,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,4009,BAU Net Loss per Unit Capacity Excluding Predicted Capacity Payment,6992,-648,107,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,4010,BAU Net Loss per Unit Capacity,6056,-1406,95,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,4011,BAU Expected RPS Qualifying Hourly Output Lost to Economic Retirements by Optimization Pass,-3231,166,111,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 10,4012,BAU Economic Capacity Retirements Excluding Capacity Payment,-3236,90,95,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,4013,BAU Elec Portfolio Qualifying Sources,-3431,171,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -69274,8 +68935,6 @@ Curtailing Expected Guaranteed Dispatch for the Credit Searches (BAU)
 10,4031,BZECfNP BAU Zero Emissions Credit for Nuclear Plants,4736,-1560,95,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,4032,BAU Last Year Optimized CES Credit Price,4546,-1976,75,19,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 10,4033,BAU Optimized CES Credit Price,4541,-2025,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,4034,262,4005,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,4035,2230,4006,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,4036,4006,2231,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,4037,4007,265,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,4038,4009,3268,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
