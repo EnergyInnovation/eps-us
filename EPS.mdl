@@ -34058,10 +34058,16 @@ Change in Other Fuel Tax Revenue=
 	~		|
 
 Change in Output due to Material Efficiency by ISIC Code[Source ISIC Code]=
-	-SUM(
-	  Material Efficiency Improvement[Source ISIC Code,Target ISIC Code!]
-	  * TIOT Total Input Output Table[Source ISIC Code,Target ISIC Code!]
-	  * BAU Output by ISIC Code by Year[Target ISIC Code!]
+	(
+	  MEISSbIC Material Efficiency Implementation Spending Split by ISIC Code[Source ISIC Code\
+		]
+	  * SUM(Material Efficiency Implementation Spending by Industry Category[Industry Category\
+		!])
+	  - SUM(
+	      Material Efficiency Improvement[Source ISIC Code,Target ISIC Code!]
+	      * TIOT Total Input Output Table[Source ISIC Code,Target ISIC Code!]
+	      * BAU Output by ISIC Code by Year[Target ISIC Code!]
+	    )
 	)
 	* BAU Domestic Content Share of Consumption by ISIC Code from Exogenous Data[Source ISIC Code\
 		]
@@ -39534,6 +39540,8 @@ Domestic Input Output Table after Material Efficiency[Source ISIC Code,Target IS
 		]=
 	Domestic Input Output Table[Source ISIC Code,Target ISIC Code]
 	* (1 - Material Efficiency Improvement[Source ISIC Code,Target ISIC Code])
+	+ Material Efficiency Implementation Coefficient[Source ISIC Code,Target ISIC Code]
+	* Domestic Content Share of Consumption by ISIC Code[Source ISIC Code]
 	~	Dmnl
 	~		|
 
@@ -56844,6 +56852,48 @@ Marginal Dispatch Cost by Hour[Electricity Timeslice,Hour]=
 	~	$/(MW*hour)
 	~		|
 
+Material Efficiency Gross Intermediate Cost Savings Share by ISIC Code[ISIC Code]=
+	SUM(
+	  Material Efficiency Improvement[Source ISIC Code!,ISIC Code]
+	  * TIOT Total Input Output Table[Source ISIC Code!,ISIC Code]
+	)
+	~	Dmnl
+	~		|
+
+Material Efficiency Implementation Coefficient[Source ISIC Code,Target ISIC Code]=
+	MEISSbIC Material Efficiency Implementation Spending Split by ISIC Code[Source ISIC Code\
+		]
+	* Material Efficiency Implementation Spending Share by ISIC Code[Target ISIC Code]
+	~	Dmnl
+	~		|
+
+Material Efficiency Implementation Spending by Industry Category[Industry Category]=
+	Material Efficiency Implementation Spending Share by ISIC Code[Industry Category ISIC Code\
+		]
+	* BAU Output by ISIC Code by Year[Industry Category ISIC Code]
+	~	$
+	~	BAU output, as in Direct Production Cost Savings due to Material \
+		Efficiency by Industry Category, to avoid a simultaneous equation loop.
+	|
+
+Material Efficiency Implementation Spending Share by ISIC Code[ISIC Code] :EXCEPT: [Industry Category ISIC Code\
+		]=
+	0 ~~|
+Material Efficiency Implementation Spending Share by ISIC Code[Industry Category ISIC Code\
+		]=
+	MEICSoGS Material Efficiency Implementation Cost Share of Gross Savings[Industry Category\
+		]
+	* (
+	    Material Efficiency Gross Intermediate Cost Savings Share by ISIC Code[Industry Category ISIC Code\
+		]
+	    - Cement Content Reduction in 239 Product Requirements
+	    * TIOT Total Input Output Table[ISIC 239,Industry Category ISIC Code]
+	  )
+	~	Dmnl
+	~	Leaves out the saving from the cement content of concrete lever, whose \
+		substitute materials carry their own cost.
+	|
+
 Material Efficiency Improvement[Source ISIC Code,Target ISIC Code] :EXCEPT: [Source ISIC Code\
 		,Industry Category ISIC Code]=
 	0 ~~|
@@ -56901,10 +56951,8 @@ Material Efficiency In Scope Share of Goods Purchases by ISIC Code[ISIC Code]=
 	|
 
 Material Efficiency Intermediate Cost Savings Share by ISIC Code[ISIC Code]=
-	SUM(
-	  Material Efficiency Improvement[Source ISIC Code!,ISIC Code]
-	  * TIOT Total Input Output Table[Source ISIC Code!,ISIC Code]
-	)
+	Material Efficiency Gross Intermediate Cost Savings Share by ISIC Code[ISIC Code]
+	- Material Efficiency Implementation Spending Share by ISIC Code[ISIC Code]
 	~	Dmnl
 	~		|
 
@@ -57802,6 +57850,25 @@ MDSSfS Maximum Domestic Scrap Supply for Steel:INTERPOLATE::=
 	   'B2'
 	)
 	~	metric tons/Year
+	~		|
+
+MEICSoGS Material Efficiency Implementation Cost Share of Gross Savings[Industry Category\
+		]=
+	GET DIRECT CONSTANTS(
+	   'InputData/io-model/MEICSoGS/MEICSoGS.csv',
+	   ',',
+	   'B2*'
+	)
+	~	Dmnl
+	~		|
+
+MEISSbIC Material Efficiency Implementation Spending Split by ISIC Code[ISIC Code]=
+	GET DIRECT CONSTANTS(
+	   'InputData/io-model/MEISSbIC/MEISSbIC.csv',
+	   ',',
+	   'B2'
+	)
+	~	Dmnl
 	~		|
 
 MESWbIC Material Efficiency Scope Weight by ISIC Code[ISIC Code]=
@@ -82764,6 +82831,7 @@ Total Input Output Table after Material Efficiency[Source ISIC Code,Target ISIC 
 		=
 	TIOT Total Input Output Table[Source ISIC Code,Target ISIC Code]
 	* (1 - Material Efficiency Improvement[Source ISIC Code,Target ISIC Code])
+	+ Material Efficiency Implementation Coefficient[Source ISIC Code,Target ISIC Code]
 	~	Dmnl
 	~		|
 
@@ -116760,8 +116828,8 @@ Insofar as each ISIC code's revenues are from energy products, we use changes in
 1,667,666,624,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
 10,668,SoCiIEPTtB Share of Change in Industry Expenses Passed Through to Buyers,558,-394,100,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,669,668,624,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
-10,670,TIOT Total Input Output Table,356,-394,60,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,671,Material Efficiency Improvement,356,-170,64,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,670,Material Efficiency Gross Intermediate Cost Savings Share by ISIC Code,356,-394,83,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,671,Material Efficiency Implementation Spending Share by ISIC Code,356,-170,83,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,672,670,666,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,673,671,666,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,674,624,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
@@ -117040,6 +117108,34 @@ With the offset switched off the pay change stays at zero, so every offset term 
 1,940,937,938,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
 1,941,937,648,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
 1,942,938,648,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
+10,943,Material Efficiency Implementation Spending by Industry Category,-543,795,83,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,944,Material Efficiency Implementation Spending Share by ISIC Code,-543,960,83,28,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,945,Material Efficiency Gross Intermediate Cost Savings Share by ISIC Code,-543,1100,83,33,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,946,Material Efficiency Implementation Coefficient,5,1060,75,26,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,947,MEICSoGS Material Efficiency Implementation Cost Share of Gross Savings,-790,960,75,40,8,131,0,4,-1,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,948,MEISSbIC Material Efficiency Implementation Spending Split by ISIC Code,5,860,75,40,8,131,0,4,-1,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,949,Cement Content Reduction in 239 Product Requirements,-790,1100,91,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,950,Material Efficiency Improvement,-266,1100,64,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,951,TIOT Total Input Output Table,-543,1240,60,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,952,Material Efficiency Implementation Coefficient,-2475,960,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,953,Material Efficiency Implementation Coefficient,-1830,960,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,954,943,628,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
+1,955,948,628,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
+1,956,658,943,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,957,944,943,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
+1,958,947,944,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
+1,959,944,946,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
+1,960,948,946,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
+1,961,949,944,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,962,945,944,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
+1,963,664,944,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,964,950,945,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,965,951,945,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,966,952,641,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,967,953,645,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,968,443,645,0,0,0,0,0,0,0,-1--1--1,,1|(0,0)|
+12,969,0,-150,1250,130,48,8,135,0,4,-1,0,0,0,-1--1--1,255-255-128,|||0-0-0,0,0,0,0,0,0
+Implementation cost: part of the gross saving on materials is spent on the work of saving it (design and engineering), bought from the industries set in MEISSbIC. Only the rest lowers the buying industry's costs and prices; material suppliers still lose the full sales.
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Macroeconomic Feedbacks
