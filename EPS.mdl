@@ -33568,13 +33568,15 @@ Change in Imports of Nonenergy Products[Industry Category]=
 	~		|
 
 Change in Imports of Nonenergy Products due to Remanufacturing[Industry Category]=
+	SUM(Imported Remanufactured Product Purchases[Industry Category,Cash Flow Entity!])
 	- Total New Product Purchases Displaced by Remanufacturing[Industry Category]
 	* (1 - Domestic Share of BAU Domestic Purchases of Nonenergy Products[Industry Category\
 		])
 	~	$
-	~	Imported new products not bought. The import savings are split across \
-		buyers in proportion to their total purchases, so procurement's small \
-		import share is credited to all buyers, not to government alone.
+	~	Imported remanufactured products bought, less imported new products not \
+		bought. The import savings on new products are split across buyers in \
+		proportion to their total purchases, so procurement's small import share \
+		is credited to all buyers, not to government alone.
 	|
 
 Change in Industrial CHP Standby Charges[Industry Category]=
@@ -33976,6 +33978,7 @@ Change in Nonenergy Industry Revenue due to Remanufacturing by Purchasing Entity
 		,Cash Flow Entity]=
 	(
 	  Remanufactured Product Purchases[Industry Category,Cash Flow Entity]
+	  - Imported Remanufactured Product Purchases[Industry Category,Cash Flow Entity]
 	  - New Product Purchases Displaced by Remanufacturing[Industry Category,Cash Flow Entity\
 		]
 	  * Domestic Share of BAU Domestic Purchases of Nonenergy Products[Industry Category]
@@ -33985,8 +33988,8 @@ Change in Nonenergy Industry Revenue due to Remanufacturing by Purchasing Entity
 	~	Including sales tax, as in Change in Nonenergy Industry Revenue due to \
 		Production Changes. Remanufactured products are sold by the industry that \
 		makes the new product, because industry classifications (ISIC, NAICS) \
-		count remanufacturing as manufacturing of that product. All of them are \
-		made domestically, including those that stand in for imports.
+		count remanufacturing as manufacturing of that product. Imported \
+		remanufactured products add nothing here.
 	|
 
 Change in Nonenergy Industry Revenues due to Production Changes by Purchasing Entity[\
@@ -51024,6 +51027,27 @@ Imported Electricity by Hour on Net Peak Winter Day[Hour]=
 	~	MW*hr
 	~		|
 
+Imported Remanufactured Product Purchases[Industry Category,Cash Flow Entity]=
+	Remanufactured Product Purchases[Industry Category,Cash Flow Entity]
+	* Imported Share of Remanufactured Purchases by Purchasing Entity[Industry Category\
+		,Cash Flow Entity]
+	~	$
+	~	Remanufactured products made abroad. They add to imports rather than to \
+		domestic output.
+	|
+
+Imported Share of Remanufactured Purchases by Purchasing Entity[Industry Category\
+		,Cash Flow Entity] :EXCEPT: [Industry Category,government]=
+	ISoRP Imported Share of Remanufactured Purchases by Industry Category[Industry Category\
+		] ~~|
+Imported Share of Remanufactured Purchases by Purchasing Entity[Industry Category\
+		,government]=
+	ISoRP Imported Share of Remanufactured Purchases by Industry Category[Industry Category\
+		]
+	* (1 - Share of Government Remanufactured Imports Shifted to Domestic Production)
+	~	Dmnl
+	~		|
+
 Imports Exceeding Both Caps[All Fuels]=
 	Imports Exceeding Cap[All Fuels]
 	- Imports Shifted to Production due to Imports Cap[All Fuels]
@@ -54284,6 +54308,18 @@ ISIC Code:
 	ISIC 97T98	{Private households with employed persons}
 	~	
 	~		|
+
+ISoRP Imported Share of Remanufactured Purchases by Industry Category[Industry Category\
+		]=
+	GET DIRECT CONSTANTS(
+	   'InputData/indst/REM/ISoRP.csv',
+	   ',',
+	   'B2*'
+	)
+	~	Dmnl
+	~	Share of the remanufactured products bought in the region that are made \
+		abroad, held constant over time.
+	|
 
 Jobs Offset Elsewhere=
 	LMPR Employer Response to Pay
@@ -60244,8 +60280,14 @@ Net Purchase Savings from Remanufacturing by Purchasing Entity[Industry Category
 		]
 	  )
 	- RDR Remanufacturing Displacement Ratio
-	  * Remanufactured Product Purchases[Industry Category,Cash Flow Entity]
-	  * (1 + VoSTR VAT or Sales Tax Rate[Industry Category ISIC Code])
+	  * (
+	      (
+	        Remanufactured Product Purchases[Industry Category,Cash Flow Entity]
+	        - Imported Remanufactured Product Purchases[Industry Category,Cash Flow Entity]
+	      )
+	      * (1 + VoSTR VAT or Sales Tax Rate[Industry Category ISIC Code])
+	      + Imported Remanufactured Product Purchases[Industry Category,Cash Flow Entity]
+	    )
 	~	$
 	~	Savings on the remanufactured products that stand in for new ones. When 		the displacement ratio is below 1, the extra remanufactured products bought 		are added consumption, not a higher cost of what buyers produce, so they 		are left out here (they still count as spending in the cash flows).
 	|
@@ -72882,10 +72924,13 @@ Remanufactured Product Purchases[Industry Category,Cash Flow Entity]=
 	~		|
 
 Remanufactured Product Sales by Industry Category[Industry Category]=
-	SUM(Remanufactured Product Purchases[Industry Category,Cash Flow Entity!])
+	SUM(
+	  Remanufactured Product Purchases[Industry Category,Cash Flow Entity!]
+	  - Imported Remanufactured Product Purchases[Industry Category,Cash Flow Entity!]
+	)
 	~	$
-	~	Sales of remanufactured products by the industry that makes the new \
-		product, before sales tax.
+	~	Sales of domestically made remanufactured products by the industry that \
+		makes the new product, before sales tax.
 	|
 
 Remanufactured Products Sold at New Product Value[Industry Category,Cash Flow Entity]=
@@ -74825,6 +74870,14 @@ Share of Fuel Production by Fuel within ISIC Code[All Fuels,ISIC Code]=
 	ISIC Code]))
 	~	Dmnl
 	~		|
+
+Share of Government Remanufactured Imports Shifted to Domestic Production=
+	0
+	~	Dmnl [0,1,0.01]
+	~	Share of the remanufactured products government would otherwise import \
+		that a procurement rule requires to be made in the region instead. 1 means \
+		all of government's remanufactured purchases are domestic.
+	|
 
 Share of Import CO2e Charged by Carbon Border Charge[Industry Category]=
 	ZIDZ(
@@ -86807,6 +86860,7 @@ Chemicals Purchase Commitment and Intensity Standard
 10,313,Perc Reduction in Industrial CHP Standby Charges,1154,610,75,28,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,314,Share of Remanufacturing Potential Achieved,265,975,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,315,Share of Remanufacturing Potential Achieved in Government Purchases,265,1088,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,316,Share of Government Remanufactured Imports Shifted to Domestic Production,290,1162,65,40,8,3,0,0,-1,0,0,0,0,0,0,0,0,0
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Control Settings
@@ -110534,17 +110588,17 @@ Shifting Purchases from New to Remanufactured Products
 10,1359,Remanufactured Product Purchases,7745,10247,75,19,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,1360,Total New Product Purchases Displaced by Remanufacturing,8005,10132,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,1361,Domestic Share of BAU Domestic Purchases of Nonenergy Products,8005,10247,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,1362,Change in Imports of Nonenergy Products due to Remanufacturing,8265,10132,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1362,Change in Imports of Nonenergy Products due to Remanufacturing,8265,10247,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,1363,RTPbIC Remanufacturing Technical Potential by Industry Category,7225,10017,75,33,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
 10,1364,RDR Remanufacturing Displacement Ratio,7745,10017,75,19,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,1365,RPDbIC Remanufactured Product Price Discount by Industry Category,7745,10362,75,33,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1365,RPDbIC Remanufactured Product Price Discount by Industry Category,7485,10247,75,33,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
 10,1366,BAU Output by ISIC Code by Year,7485,9902,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
 10,1367,BESoP BAU Export Share of Production,7225,9902,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
 10,1368,BAU Imported Output by ISIC Code,7745,9902,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,1369,FoGPbEaIC Fraction of Goods Purchased by Entity,7225,9787,75,26,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
 10,1370,BAU Output by ISIC Code by Year,8005,10362,75,19,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,1371,BESoP BAU Export Share of Production,8265,10362,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,1372,BAU Imported Output by ISIC Code,7745,10477,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1371,BESoP BAU Export Share of Production,8265,10477,75,19,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,1372,BAU Imported Output by ISIC Code,8265,10362,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,1373,Share of Remanufacturing Potential Achieved This Year,7225,10247,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,1374,Share of Remanufacturing Potential Achieved in Government Purchases This Year,6965,10132,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,1375,1363,1355,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
@@ -110656,6 +110710,20 @@ Remanufacturing Cuts in Supplier Purchases
 1,1478,1475,1398,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,1479,1476,1398,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,1480,1477,1423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1481,ISoRP Imported Share of Remanufactured Purchases by Industry Category,7225,10362,75,40,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,1482,Imported Share of Remanufactured Purchases by Purchasing Entity,7485,10362,75,33,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1483,Share of Government Remanufactured Imports Shifted to Domestic Production,7485,10477,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1484,Imported Remanufactured Product Purchases,7745,10362,75,26,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,1485,Imported Remanufactured Product Purchases,9215,10132,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,1486,Imported Remanufactured Product Purchases,10165,10132,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1487,1481,1482,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1488,1483,1482,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1489,1482,1484,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1490,1359,1484,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1491,1484,1451,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1492,1484,1362,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1493,1485,1395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1494,1486,1423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *District Heating
