@@ -1695,6 +1695,7 @@ Annual Financing Repayment for Newly Purchased Steel Pathway Equipment=
 	      * Steel Reline Capital Cost per Unit Annual Capacity after RnD[Steel Production Pathway\
 		!]
 	    )
+	    + SUM(Steel Reline Efficiency Capital Spending by Pathway[Steel Production Pathway!])
 	  )
 	  + SUM(
 	    (Steel Pathway Financing Annuity Factor by Pathway[Steel Production Pathway!] - \
@@ -1706,6 +1707,7 @@ Annual Financing Repayment for Newly Purchased Steel Pathway Equipment=
 	      + Steel Capacity Relined by Pathway[Steel Production Pathway!]
 	      * Steel Reline Capital Cost per Unit Annual Capacity after RnD[Steel Production Pathway\
 		!]
+	      + Steel Reline Efficiency Capital Spending by Pathway[Steel Production Pathway!]
 	    )
 	  )
 	)
@@ -1730,6 +1732,7 @@ Annual Financing Repayment for Newly Purchased Steel Pathway Equipment at Unsubs
 	      * Steel Reline Capital Cost per Unit Annual Capacity after RnD[Steel Production Pathway\
 		!]
 	    )
+	  + SUM(Steel Reline Efficiency Capital Spending by Pathway[Steel Production Pathway!])
 	)
 	* SoICETAF Share of Industry Capital Expenditures That Are Financed[iron and steel 241\
 		]
@@ -2230,6 +2233,17 @@ Average New Steel Capacity Cost per Ton=
 		depend on this year's capacity need, which depends on this decision, so \
 		pricing the alternative at the market mix keeps the chain loop-free. Does \
 		not yet see the scrap-availability cap on the replacement mix.
+	|
+
+Average Prior Improvement of Steel Capacity Facing Reline Decision by Pathway[Steel Production Pathway]=
+	MIN(1, ZIDZ(
+	  Improvement Weighted Steel Capacity Relined One Campaign Ago by Pathway[Steel Production Pathway],
+	  Steel Capacity Facing Reline Decision by Pathway[Steel Production Pathway]
+	))
+	~	Dmnl
+	~	Average improvement the capacity facing a reline decision already has. \
+		Only capacity relined one campaign ago can have any; scheduled first \
+		decisions and forced decisions have none.
 	|
 
 Average Three Year Prior Net Loss per Unit Output[Electricity Source,Optimization Pass\
@@ -52280,6 +52294,61 @@ Improvement in New Industrial Eqpt Energy Intensity vs BAU[Industry Category,Ind
 	~	Dmnl
 	~		|
 
+Improvement in Relined Furnace Energy Intensity by Pathway[Steel Production Pathway]=
+	MAX(Percent Improvement in Relined Furnace Energy Intensity This Year, Average Prior Improvement of Steel Capacity Facing Reline Decision by Pathway[Steel Production Pathway])
+	~	Dmnl
+	~	A furnace is relined to this year's required improvement, or keeps the \
+		improvement it already has if that is higher.
+	|
+
+Improvement Weighted Preexisting Steel Capacity by Pathway[Steel Production Pathway]=
+	INTEG( (Improvement Weighted Steel Capacity Gained at Reline by Pathway[Steel Production Pathway]
+	  - Improvement Weighted Preexisting Steel Capacity Retiring by Pathway[Steel Production Pathway]) / One Year,
+	    0)
+	~	metric tons/Year
+	~	Preexisting capacity weighted by the improvement in energy intensity each \
+		furnace was last relined to.
+	|
+
+Improvement Weighted Preexisting Steel Capacity Retiring by Pathway[Steel Production Pathway]=
+	Steel Capacity Retired at Reline Decision by Pathway[Steel Production Pathway]
+	* Average Prior Improvement of Steel Capacity Facing Reline Decision by Pathway[Steel Production Pathway]
+	+ Additional Preexisting Steel Capacity Retired for Capacity Replacement[Steel Production Pathway]
+	* ZIDZ(
+	  Improvement Weighted Preexisting Steel Capacity by Pathway[Steel Production Pathway],
+	  Preexisting Steel Production Capacity by Pathway[Steel Production Pathway]
+	)
+	~	metric tons/Year
+	~	Capacity retired at a reline decision leaves with the improvement of the \
+		capacity facing the decision; other early retirements leave at the \
+		average of the preexisting fleet.
+	|
+
+Improvement Weighted Steel Capacity Gained at Reline by Pathway[Steel Production Pathway]=
+	Steel Capacity Relined by Pathway[Steel Production Pathway]
+	* (Improvement in Relined Furnace Energy Intensity by Pathway[Steel Production Pathway] - Average Prior Improvement of Steel Capacity Facing Reline Decision by Pathway[Steel Production Pathway])
+	~	metric tons/Year
+	~	Each relined furnace moves from the improvement it had to the improvement \
+		it is relined to.
+	|
+
+Improvement Weighted Steel Capacity Relined by Pathway[Steel Production Pathway]=
+	Steel Capacity Relined by Pathway[Steel Production Pathway]
+	* Improvement in Relined Furnace Energy Intensity by Pathway[Steel Production Pathway]
+	~	metric tons/Year
+	~	Capacity relined this year, weighted by the improvement it is relined to.
+	|
+
+Improvement Weighted Steel Capacity Relined One Campaign Ago by Pathway[Steel Production Pathway]= DELAY FIXED(
+	Improvement Weighted Steel Capacity Relined by Pathway[Steel Production Pathway],
+	SPPL Steel Pathway Plant Lifetime[Steel Production Pathway],
+	0)
+	~	metric tons/Year
+	~	The improvement-weighted relines of one campaign ago, coming back to a \
+		reline decision with the improvement they were relined to. Standalone \
+		because DELAY FIXED cannot be nested inside other functions.
+	|
+
 Increase in Demand by Hour for Diurnal Net Peak Load Reduction[Electricity Timeslice,\
 		Hour]=
 	Excess Electricity vs Daily Average by Hour after Seasonal Net Peak Load Reduction[Electricity Timeslice\
@@ -62264,6 +62333,7 @@ New Industrial Equipment Capital Cost[iron and steel 241]=
 	    * Steel Reline Capital Cost per Unit Annual Capacity after RnD[Steel Production Pathway\
 		!]
 	  )
+	+ SUM(Steel Reline Efficiency Capital Spending by Pathway[Steel Production Pathway!])
 	~	$
 	~	Includes thermal battery equipment purchases (new heat service added times \
 		TBCC), which sit outside the Industrial Fuel dimension and so cannot ride \
@@ -71836,16 +71906,6 @@ Preexisting Mid Campaign Retrofits Reaching Scheduled Decision by Pathway[Cement
 	~	metric tons/Year
 	~		|
 
-Preexisting Steel Capacity Relined Under Standard by Pathway[Steel Production Pathway\
-		]=
-	INTEG( (Steel Capacity Relined Under Standard This Year by Pathway[Steel Production Pathway\
-		]
-	  - Steel Capacity Relined Under Standard Retiring by Pathway[Steel Production Pathway\
-		]) / One Year,
-	    0)
-	~	metric tons/Year
-	~		|
-
 Preexisting Steel Capacity Retirements by Pathway[Steel Production Pathway]=
 	Steel Capacity Retired at Reline Decision by Pathway[Steel Production Pathway]
 	+ Additional Preexisting Steel Capacity Retired for Capacity Replacement[Steel Production Pathway\
@@ -77872,6 +77932,18 @@ SRCC Steel Reline Capital Cost per Unit Annual Capacity[Steel Production Pathway
 	~	$/(metric tons/Year)
 	~		|
 
+SREP Steel Reline Efficiency Capital Premium[Steel Production Pathway]=
+	GET DIRECT LOOKUPS(
+	   'InputData/indst/_steel/SREP/SREP.csv',
+	   ',',
+	   '1',
+	   'B2'
+	)
+	~	$/(metric tons/Year)
+	~	Extra reline capital per unit of annual capacity, by the percent \
+		improvement in relined furnace energy intensity (x axis, a fraction).
+	|
+
 SRPbVT Separately Regulated Pollutants by Vehicle Type[Vehicle Type,Pollutant]=
 	GET DIRECT CONSTANTS(
 	   'InputData/trans/SRPbVT/SRPbVT.csv',
@@ -78485,29 +78557,6 @@ Steel Capacity Relined One Campaign Ago by Pathway[Steel Production Pathway]= DE
 	~	Standalone because DELAY FIXED cannot be nested inside other functions.
 	|
 
-Steel Capacity Relined Under Standard Retiring by Pathway[Steel Production Pathway]=
-	Preexisting Steel Capacity Retirements by Pathway[Steel Production Pathway]
-	* ZIDZ(
-	  Preexisting Steel Capacity Relined Under Standard by Pathway[Steel Production Pathway\
-		],
-	  Preexisting Steel Production Capacity by Pathway[Steel Production Pathway]
-	)
-	~	metric tons/Year
-	~		|
-
-Steel Capacity Relined Under Standard This Year by Pathway[Steel Production Pathway]=
-	Steel Capacity Relined by Pathway[Steel Production Pathway]
-	* IF THEN ELSE(Percent Improvement in Relined Furnace Energy Intensity This Year > 0\
-		, 1, 0)
-	* MAX(0,
-	  1 - ZIDZ(
-	    Preexisting Steel Capacity Relined Under Standard by Pathway[Steel Production Pathway\
-		],
-	    Preexisting Steel Production Capacity by Pathway[Steel Production Pathway]
-	  ))
-	~	metric tons/Year
-	~		|
-
 Steel Capacity Replaced at Reline Decision by Pathway[Steel Production Pathway]=
 	Steel Capacity Retired at Reline Decision by Pathway[Steel Production Pathway]
 	~	metric tons/Year
@@ -78874,14 +78923,16 @@ Steel Energy Intensity by Pathway and Fuel with BAU Trend[Steel Production Pathw
 	|
 
 Steel Energy Intensity Multiplier by Pathway[Steel Production Pathway]=
-	1 - Percent Improvement in Relined Furnace Energy Intensity This Year
-	  * MIN(1, ZIDZ(
-	    Preexisting Steel Capacity Relined Under Standard by Pathway[Steel Production Pathway\
-		],
-	    Steel Production Capacity by Pathway[Steel Production Pathway]
-	  ))
+	1 - MIN(1, ZIDZ(
+	  Improvement Weighted Preexisting Steel Capacity by Pathway[Steel Production Pathway],
+	  Steel Production Capacity by Pathway[Steel Production Pathway]
+	))
 	~	Dmnl
-	~	The BAU twins keep the unimproved SEIbPaF intensities.
+	~	Capacity-weighted average improvement across all capacity of the pathway \
+		(capacity never relined to the furnace efficiency standard, and new \
+		capacity, count as zero). Each furnace keeps the improvement it was \
+		relined to until its next reline. The BAU twins keep the unimproved \
+		SEIbPaF intensities.
 	|
 
 Steel Energy Use Process Shares[Industrial Fuel,industrial process end use]= INITIAL(
@@ -79437,6 +79488,32 @@ Steel Pathway Displaced by Procurement Builds[Steel Production Pathway]=
 	~	Retired capital is not booked as stranded.
 	|
 
+Steel Pathway Energy and Carbon Cost per Ton[Steel Production Pathway]=
+	SUM(
+	  Steel Energy Intensity by Pathway and Fuel after Furnace Fuel Shift[Steel Production Pathway,Industrial Fuel!]
+	  * (
+	    Industrial Fuel Cost per Unit Energy[iron and steel 241,Industrial Fuel!]
+	    - Steel Fuel Feedstock Share[Industrial Fuel!]
+	      * Industrial Fuel Carbon Tax Amount per Unit Energy[iron and steel 241,Industrial Fuel!]
+	  )
+	  - Steel Combustion Energy per Ton by Pathway and Fuel[Steel Production Pathway,Industrial Fuel!]
+	  * (1 - Marginal Carbon Price Factor for Steel)
+	  * Industrial Fuel Carbon Tax Amount per Unit Energy[iron and steel 241,Industrial Fuel!]
+	)
+	+ Steel Process CO2 Intensity per Ton by Pathway after Furnace Fuel Shift[Steel Production Pathway]
+	  / Grams per Metric Ton CO2e / Grams Pollutant per Gram CO2e Unit Converter
+	  * Steel Process Emissions Carbon Tax Rate
+	  * Marginal Carbon Price Factor for Steel
+	  * (1 - Steel Pathway CO2 Capture Share[Steel Production Pathway])
+	- Steel Pathway Clean Heat Production Subsidy per Ton[Steel Production Pathway]
+	~	$/metric ton
+	~	The part of the operating cost that scales with furnace energy use: fuel, \
+		the carbon tax on combustion and process CO2, and the clean heat credit. \
+		Feedstock fuel is costed at the delivered cost net of the fuel-price \
+		carbon tax (feedstock carbon is priced through the process term instead). \
+		A furnace relined to the efficiency standard saves this part only.
+	|
+
 Steel Pathway Financing Annuity Factor= INITIAL(
 	ZIDZ(
 	  BCoISC Financing Interest Rate by Industry[iron and steel 241]
@@ -79565,30 +79642,12 @@ Steel Pathway Non Energy Operating Cost per Ton[Steel Production Pathway]=
 	|
 
 Steel Pathway Operating Cost per Ton[Steel Production Pathway]=
-	SUM(
-	  Steel Energy Intensity by Pathway and Fuel after Furnace Fuel Shift[Steel Production Pathway,Industrial Fuel!]
-	  * (
-	    Industrial Fuel Cost per Unit Energy[iron and steel 241,Industrial Fuel!]
-	    - Steel Fuel Feedstock Share[Industrial Fuel!]
-	      * Industrial Fuel Carbon Tax Amount per Unit Energy[iron and steel 241,Industrial Fuel!]
-	  )
-	  - Steel Combustion Energy per Ton by Pathway and Fuel[Steel Production Pathway,Industrial Fuel!]
-	  * (1 - Marginal Carbon Price Factor for Steel)
-	  * Industrial Fuel Carbon Tax Amount per Unit Energy[iron and steel 241,Industrial Fuel!]
-	)
-	+ Steel Process CO2 Intensity per Ton by Pathway after Furnace Fuel Shift[Steel Production Pathway]
-	  / Grams per Metric Ton CO2e / Grams Pollutant per Gram CO2e Unit Converter
-	  * Steel Process Emissions Carbon Tax Rate
-	  * Marginal Carbon Price Factor for Steel
-	  * (1 - Steel Pathway CO2 Capture Share[Steel Production Pathway])
-	- Steel Pathway Clean Heat Production Subsidy per Ton[Steel Production Pathway]
+	Steel Pathway Energy and Carbon Cost per Ton[Steel Production Pathway]
 	+ Steel Pathway Non Energy Operating Cost per Ton[Steel Production Pathway]
 	+ Steel Pathway Capture Operating Cost per Ton[Steel Production Pathway]
 	- Steel Free Allocation Value per Ton by Pathway[Steel Production Pathway]
 	~	$/metric ton
-	~	Feedstock fuel is costed at the delivered cost net of the fuel-price \
-		carbon tax (feedstock carbon is priced through the process term instead).
-	|
+	~		|
 
 Steel Pathway Qualifies for CCfD[Steel Production Pathway]=
 	0,	{traditional BF BOF}
@@ -79831,14 +79890,40 @@ Steel Reline Capital Recovery Factor[Steel Production Pathway]= ZIDZ(
 	|
 
 Steel Reline Continuation Cost per Ton[Steel Production Pathway]=
-	Steel Reline Capital Cost per Unit Annual Capacity after RnD[Steel Production Pathway\
+	(
+	  Steel Reline Capital Cost per Unit Annual Capacity after RnD[Steel Production Pathway\
 		]
+	  + Steel Reline Efficiency Capital Premium per Unit Annual Capacity[Steel Production Pathway\
+		]
+	)
 	* Steel Reline Capital Recovery Factor[Steel Production Pathway]
 	/ SYSCU Start Year Steel Capacity Utilization
 	+ Steel Pathway Operating Cost per Ton[Steel Production Pathway]
-	  * (1 - Percent Improvement in Relined Furnace Energy Intensity This Year)
+	- Improvement in Relined Furnace Energy Intensity by Pathway[Steel Production Pathway]
+	  * Steel Pathway Energy and Carbon Cost per Ton[Steel Production Pathway]
 	~	$/metric ton
-	~		|
+	~	A relined furnace uses less energy by the improvement it is relined to, \
+		which saves the energy and carbon part of the operating cost (iron feed, \
+		other O&M and free allocation do not change), and pays the reline \
+		premium for the part of that improvement it does not already have.
+	|
+
+Steel Reline Efficiency Capital Premium per Unit Annual Capacity[Steel Production Pathway\
+		]=
+	SREP Steel Reline Efficiency Capital Premium[Steel Production Pathway](Improvement in Relined Furnace Energy Intensity by Pathway[Steel Production Pathway])
+	- SREP Steel Reline Efficiency Capital Premium[Steel Production Pathway](Average Prior Improvement of Steel Capacity Facing Reline Decision by Pathway[Steel Production Pathway])
+	~	$/(metric tons/Year)
+	~	Extra capital, on top of the ordinary reline, to raise a furnace from the \
+		improvement it already has to the improvement it is relined to now. Zero \
+		when the standard is off or the furnace already meets it.
+	|
+
+Steel Reline Efficiency Capital Spending by Pathway[Steel Production Pathway]=
+	Steel Capacity Relined by Pathway[Steel Production Pathway]
+	* Steel Reline Efficiency Capital Premium per Unit Annual Capacity[Steel Production Pathway]
+	~	$
+	~	Reline premium paid this year.
+	|
 
 Steel Reline Share at Decision[Steel Production Pathway]=
 	MIN(
@@ -107538,14 +107623,14 @@ Steel Pathway CO2 Intensities and Operating Cost per Ton
 10,30,Steel Combustion CO2 Intensity per Ton by Pathway,3825,1756,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,31,Steel Process CO2 Intensity per Ton by Pathway after Furnace Fuel Shift,3565,1871,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,32,Steel Total Direct CO2 Intensity per Ton by Pathway,3825,1871,75,27,8,3,0,4,0,0,0,0,-1--1--1,192-192-192,|||0-0-0,0,0,0,0,0,0
-10,33,Steel Pathway Operating Cost per Ton,3825,2216,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-192-128,|||0-0-0,0,0,0,0,0,0
+10,33,Steel Pathway Energy and Carbon Cost per Ton,3825,2216,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,34,Steel Process Emissions Carbon Tax Rate,4085,2446,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,35,Steel Pathway Clean Heat Production Subsidy per Ton,4345,2101,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,36,Steel Combustion Energy per Ton by Pathway and Fuel,3825,1641,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,37,Industrial Fuel Cost per Unit Energy,4085,2101,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,38,Marginal Carbon Price Factor for Steel,3565,2331,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
 10,39,Industrial Fuel Carbon Tax Amount per Unit Energy,4085,2216,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,40,Steel Process CO2 Intensity per Ton by Pathway after Furnace Fuel Shift,3825,2331,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,40,Steel Process CO2 Intensity per Ton by Pathway after Furnace Fuel Shift,3305,2331,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,41,Grams per Metric Ton CO2e,3695,1813,75,20,8,2,1,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
 10,43,Does Carbon Tax Exempt Process Emissions This Year,4085,2561,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,44,Carbon Tax Rate,4345,2446,75,19,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -107709,7 +107794,7 @@ Capacity relined this year faces the next reline decision one campaign (SPPL) la
 10,200,One Year,1575,2882,75,19,8,2,1,7,-1,0,0,0,128-128-128,192-255-192,|||128-128-128,0,0,0,0,0,0
 10,201,SYSCU Start Year Steel Capacity Utilization,2095,3227,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
 10,202,Steel Pathway Operating Cost per Ton,2095,2997,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,203,Percent Improvement in Relined Furnace Energy Intensity This Year,1835,3227,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,203,Improvement in Relined Furnace Energy Intensity by Pathway,1835,3227,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,204,SYSPbP Start Year Steel Production by Pathway,2095,3457,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
 10,205,SYSCU Start Year Steel Capacity Utilization,2355,3457,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
 10,206,Cost Driven Share of New Steel Production Capacity by Pathway,2355,3342,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
@@ -107719,7 +107804,7 @@ Capacity relined this year faces the next reline decision one campaign (SPPL) la
 10,210,Steel Capacity Relined by Pathway,1575,3802,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,211,RnD Steel Pathway Capital Cost Perc Reduction This Year,1835,2882,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
 10,212,Fraction of Below Standard Steel Capacity Forced to Decide Each Year This Year,2355,3730,75,41,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,213,PMLE Production Pathway Logit Exponent,2095,2882,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,213,PMLE Production Pathway Logit Exponent,2615,2882,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
 10,214,Fraction of Steel Pathway Relines and New Builds Barred This Year,2615,3227,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
 1,215,184,178,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,216,178,179,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
@@ -107762,33 +107847,31 @@ Capacity relined this year faces the next reline decision one campaign (SPPL) la
 12,253,0,4195,2748,735,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Relining to the Efficiency Standard
 10,254,Steel Energy Intensity Multiplier by Pathway,4566,3116,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,255,Preexisting Steel Capacity Relined Under Standard by Pathway,4046,3001,75,34,3,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,255,Improvement Weighted Preexisting Steel Capacity by Pathway,4046,3001,75,41,3,3,0,0,0,0,0,0,0,0,0,0,0,0
 12,256,48,3715,3001,10,8,0,3,0,0,-1,0,0,0,0,0,0,0,0,0
 1,257,259,255,4,0,0,22,0,0,0,-1--1--1,,1|(3898,3001)|
 1,258,259,256,100,0,0,22,0,0,0,-1--1--1,,1|(3770,3001)|
 11,259,0,3825,3001,6,8,34,3,0,0,1,0,0,0,0,0,0,0,0,0
-10,260,Steel Capacity Relined Under Standard This Year by Pathway,3825,3047,75,34,40,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,260,Improvement Weighted Steel Capacity Gained at Reline by Pathway,3825,3047,75,41,40,3,0,0,-1,0,0,0,0,0,0,0,0,0
 12,261,48,4377,3001,10,8,0,3,0,0,-1,0,0,0,0,0,0,0,0,0
 1,262,264,261,4,0,0,22,0,0,0,-1--1--1,,1|(4322,3001)|
 1,263,264,255,100,0,0,22,0,0,0,-1--1--1,,1|(4194,3001)|
 11,264,0,4267,3001,6,8,34,3,0,0,1,0,0,0,0,0,0,0,0,0
-10,265,Steel Capacity Relined Under Standard Retiring by Pathway,4267,3047,75,34,40,3,0,0,-1,0,0,0,0,0,0,0,0,0
+10,265,Improvement Weighted Preexisting Steel Capacity Retiring by Pathway,4267,3047,75,41,40,3,0,0,-1,0,0,0,0,0,0,0,0,0
 10,266,Steel Capacity Relined by Pathway,3825,2875,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,267,Percent Improvement in Relined Furnace Energy Intensity This Year,3825,3162,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,268,Preexisting Steel Capacity Relined Under Standard by Pathway,3565,3047,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,269,Preexisting Steel Production Capacity by Pathway,3565,3162,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,270,Percent Improvement in Relined Furnace Energy Intensity This Year,4566,3001,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
-10,271,Preexisting Steel Capacity Relined Under Standard by Pathway,4566,3231,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,267,Improvement in Relined Furnace Energy Intensity by Pathway,3825,3162,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,268,Average Prior Improvement of Steel Capacity Facing Reline Decision by Pathway,3565,3047,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,269,Improvement Weighted Steel Capacity Relined One Campaign Ago by Pathway,3565,3162,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,270,Improvement Weighted Preexisting Steel Capacity by Pathway,4566,3001,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,272,Steel Production Capacity by Pathway,4826,3001,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,273,Preexisting Steel Capacity Retirements by Pathway,4267,2875,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,273,Steel Capacity Retired at Reline Decision by Pathway,4267,2875,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,274,Preexisting Steel Production Capacity by Pathway,4267,3162,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,275,255,265,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,276,266,260,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,277,267,260,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,278,268,260,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,279,269,260,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,279,269,268,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,280,270,254,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,281,271,254,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,282,272,254,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,283,273,265,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,284,274,265,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
@@ -108526,7 +108609,7 @@ The CCfD payments, production credit, procurement premium and border fee revenue
 1,997,991,29,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,998,41,31,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,999,992,993,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,1000,993,33,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,1000,993,2116,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,1001,994,993,0,0,0,0,0,192,0,-1--1--1,,1|(0,0)|
 10,1002,Steel Energy Intensity by Pathway and Fuel with BAU Trend,2355,1526,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-192-128,|||0-0-0,0,0,0,0,0,0
 10,1003,SBEIT Steel BAU Energy Intensity Improvement Rate,2615,1526,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
@@ -108686,8 +108769,8 @@ BAU Steel Use by End Use
 1,1158,1149,1151,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,1159,1150,1151,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,1160,Steel Pathway CO2 Capture Share,3825,1986,70,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,1162,Steel Pathway Capture Operating Cost per Ton,3305,2101,70,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1163,1162,33,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,1162,Steel Pathway Capture Operating Cost per Ton,3825,2446,70,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1163,1162,2116,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,1164,1160,32,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,1165,Steel Module CO2 Captured by Emissions Type,885,4427,70,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,1166,1165,366,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
@@ -109443,7 +109526,7 @@ BAU Scrap Used by Routes Other Than Scrap EAF
 10,1897,BFASbIC BAU Free Allocation Share by Industry Category,3090,8119,75,27,8,2,0,5,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
 10,1898,SABI Steel Allocation Benchmark Intensity,3090,8349,75,27,8,2,0,5,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
 10,1899,Last Year Share of Import CO2e Charged by Carbon Border Charge,105,1763,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,1900,1890,33,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+1,1900,1890,2116,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 1,1901,1891,1890,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 1,1902,1892,1890,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
 1,1903,1893,1890,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
@@ -109653,7 +109736,7 @@ BAU Hot Metal Made by Blast Furnaces
 1,2102,2101,33,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,2103,Steel Combustion Energy per Ton by Pathway and Fuel,4085,1986,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,2104,2103,35,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,2105,Steel Pathway CO2 Capture Share,4085,2331,70,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2105,Steel Pathway CO2 Capture Share,3825,2331,70,28,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,2106,2105,33,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,2107,35,33,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,2108,BASSS Boolean Allow Steel Subsidies to Stack,6075,1648,75,26,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
@@ -109663,6 +109746,41 @@ BAU Hot Metal Made by Blast Furnaces
 10,2112,Below Standard Steel Capacity Forced to Decide by Pathway,2875,3342,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,2114,Below Standard Steel Capacity Forced to Decide by Pathway,2095,3687,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,2115,2114,179,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,2116,Steel Pathway Operating Cost per Ton,4085,2331,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-192-128,|||0-0-0,0,0,0,0,0,0
+1,2117,33,2116,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,2118,Steel Pathway Energy and Carbon Cost per Ton,2355,2882,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,2119,2118,176,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,2120,Steel Reline Efficiency Capital Premium per Unit Annual Capacity,1835,3342,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2121,SREP Steel Reline Efficiency Capital Premium,4267,3507,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+1,2122,2120,176,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,2123,Steel Reline Efficiency Capital Spending by Pathway,1184,11610,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,2124,2123,854,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,2125,Steel Reline Efficiency Capital Spending by Pathway,144,11815,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,2126,2125,865,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,2127,Steel Capacity Facing Reline Decision by Pathway,3565,2875,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2128,SPPL Steel Pathway Plant Lifetime,3565,3277,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,2129,Improvement Weighted Steel Capacity Relined by Pathway,3825,3277,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2130,Steel Capacity Relined by Pathway,3825,3392,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2131,Average Prior Improvement of Steel Capacity Facing Reline Decision by Pathway,4046,3162,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2132,Percent Improvement in Relined Furnace Energy Intensity This Year,4046,3277,75,34,8,2,0,7,-1,0,0,0,128-128-128,128-192-255,|||128-128-128,0,0,0,0,0,0
+10,2133,Additional Preexisting Steel Capacity Retired for Capacity Replacement,4566,3277,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,2134,Steel Reline Efficiency Capital Spending by Pathway,4046,3392,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,2135,Steel Reline Efficiency Capital Premium per Unit Annual Capacity,4267,3392,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+1,2136,2127,268,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2137,268,267,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2138,2128,269,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2139,2129,269,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2140,267,2129,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2141,2130,2129,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2142,2132,267,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2143,2131,265,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2144,2133,265,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2145,2130,2134,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2146,2135,2134,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,2147,Improvement in Relined Furnace Energy Intensity by Pathway,4566,3392,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,2148,2121,2135,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2149,2147,2135,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,2150,2131,2135,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Industry - Chemicals
@@ -113360,6 +113478,8 @@ Remanufacturing Cuts in Supplier Purchases
 1,1510,1509,7,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 10,1511,Revenue from Surplus Byproduct Gas Sold,7500,4025,75,26,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,1512,1511,7,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,1513,Steel Reline Efficiency Capital Spending by Pathway,12250,3125,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,1514,1513,330,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *District Heating
