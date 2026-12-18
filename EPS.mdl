@@ -5410,25 +5410,13 @@ BAU Cement Energy Intensity Multiplier by Pathway[Cement Production Pathway]=
 	~	Dmnl
 	~		|
 
-BAU Cement Expected Production Support per Ton of Clinker by Pathway[Cement Production Pathway\
-		]=
+BAU Cement Expected Production Support per Ton of Clinker by Pathway[Cement Production Pathway]=
 	SUM(
-	  BAU Cement Production Support Offered per Ton of Clinker by Program and Pathway[Cement Production Support Program\
-		!,Cement Production Pathway]
-	  * MIN(1, ZIDZ(
-	    1 - (1 + MAX(BCoISC Weighted Average Cost of Capital by Industry[cement and other nonmetallic minerals 239\
-		], 0.0001)) ^ (0 - Cement Production Support Term by Program[Cement Production Support Program\
-		!] / One Year),
-	    1 - (1 + MAX(BCoISC Weighted Average Cost of Capital by Industry[cement and other nonmetallic minerals 239\
-		], 0.0001)) ^ (0 - CPAL Cement Pathway Asset Life[Cement Production Pathway] / One Year\
-		)
-	  ))
+	  BAU Cement Production Support Value per Ton of Clinker by Program and Pathway[Cement Production Support Program!,Cement Production Pathway]
+	  * BAU Cement Production Support Program Elected[Cement Production Support Program!,Cement Production Pathway]
 	)
 	~	$/metric ton
-	~	Discounted at the pathway cost of capital, the rate that annualizes the \
-		plant's capital in its levelized cost, so a time-limited payment counts at \
-		its present value.
-	|
+	~		|
 
 BAU Cement Expected Utilization for Investment Decisions=
 	SMOOTHI(
@@ -5813,10 +5801,57 @@ BAU Cement Pathway Capital Recovery Factor[Cement Production Pathway]= INITIAL( 
 	~		|
 
 BAU Cement Pathway Capital Subsidy Rate[Cement Production Pathway]=
+	BAU Cement Pathway Capital Subsidy Rate before Election[Cement Production Pathway]
+	* BAU Cement Investment Support Elected by Pathway[Cement Production Pathway]
+	~	Dmnl
+	~		|
+
+BAU Cement Pathway Capital Subsidy Rate before Election[Cement Production Pathway]=
 	MIN(1,
-	  BCPCS BAU Cement Pathway Capital Subsidy[Cement Production Pathway]
-	  + BAU Cement Pathway Clean Heat Investment Subsidy Rate[Cement Production Pathway]
+	  IF THEN ELSE(BACSS Boolean Allow Cement Subsidies to Stack > 0,
+	    BCPCS BAU Cement Pathway Capital Subsidy[Cement Production Pathway]
+	    + BAU Cement Pathway Clean Heat Investment Subsidy Rate[Cement Production Pathway],
+	    MAX(BCPCS BAU Cement Pathway Capital Subsidy[Cement Production Pathway],
+	      BAU Cement Pathway Clean Heat Investment Subsidy Rate[Cement Production Pathway]))
 	)
+	~	Dmnl
+	~		|
+
+BAU Cement Investment Support Value per Ton of Clinker by Pathway[Cement Production Pathway]=
+	BAU Cement Pathway Capital Subsidy Rate before Election[Cement Production Pathway]
+	* BAU Cement Pathway Capital Cost per Unit Annual Capacity Including Capture Equipment[Cement Production Pathway]
+	* BAU Cement Pathway Capital Recovery Factor[Cement Production Pathway]
+	/ MAX(0.05, MIN(CUUB Cement Utilization Upper Bound, BAU Cement Expected Utilization for Investment Decisions))
+	~	$/metric ton
+	~		|
+
+BAU Cement Investment Support Elected by Pathway[Cement Production Pathway]=
+	IF THEN ELSE(BACSS Boolean Allow Cement Subsidies to Stack > 0, 1,
+	  IF THEN ELSE(
+	    BAU Cement Investment Support Value per Ton of Clinker by Pathway[Cement Production Pathway]
+	    >= VMAX(BAU Cement Production Support Value per Ton of Clinker by Program and Pathway[Cement Production Support Program!,Cement Production Pathway]),
+	    1, 0))
+	~	Dmnl
+	~		|
+
+BAU Cement Production Support Value per Ton of Clinker by Program and Pathway[Cement Production Support Program,Cement Production Pathway]=
+	BAU Cement Production Support Available per Ton of Clinker by Program and Pathway[Cement Production Support Program,Cement Production Pathway]
+	* MIN(1, ZIDZ(
+	    1 - (1 + MAX(BCoISC Weighted Average Cost of Capital by Industry[cement and other nonmetallic minerals 239], 0.0001))\
+		 ^ (0 - Cement Production Support Term by Program[Cement Production Support Program] / One Year),
+	    1 - (1 + MAX(BCoISC Weighted Average Cost of Capital by Industry[cement and other nonmetallic minerals 239], 0.0001))\
+		 ^ (0 - CPAL Cement Pathway Asset Life[Cement Production Pathway] / One Year)
+	  ))
+	~	$/metric ton
+	~		|
+
+BAU Cement Production Support Program Elected[Cement Production Support Program,Cement Production Pathway]=
+	IF THEN ELSE(BACSS Boolean Allow Cement Subsidies to Stack > 0, 1,
+	  IF THEN ELSE(
+	    BAU Cement Investment Support Elected by Pathway[Cement Production Pathway] = 0
+	    :AND: BAU Cement Production Support Value per Ton of Clinker by Program and Pathway[Cement Production Support Program,Cement Production Pathway]
+	      >= VMAX(BAU Cement Production Support Value per Ton of Clinker by Program and Pathway[Cement Production Support Program!,Cement Production Pathway]),
+	    1, 0))
 	~	Dmnl
 	~		|
 
@@ -5959,11 +5994,11 @@ BAU Cement Process Emissions Carbon Tax Rate=
 	~	$/metric ton CO2e
 	~		|
 
-BAU Cement Production Support Offered per Ton of Clinker by Program and Pathway[Cement Production Support Program\
+BAU Cement Production Support Available per Ton of Clinker by Program and Pathway[Cement Production Support Program\
 		,Cement Production Pathway] :EXCEPT: [clean heat production credit,Cement Production Pathway\
 		]=
 	0 ~~|
-BAU Cement Production Support Offered per Ton of Clinker by Program and Pathway[clean heat production credit\
+BAU Cement Production Support Available per Ton of Clinker by Program and Pathway[clean heat production credit\
 		,Cement Production Pathway]=
 	CNBEIR Cement New Build Energy Intensity Ratio[Cement Production Pathway]
 	* BAU Cement Pathway Clean Heat Production Subsidy per Ton of Clinker[Cement Production Pathway\
@@ -5982,7 +6017,7 @@ BAU Cement Production Support Paid by Program[Cement Production Support Program]
 		!])
 	  * ZIDZ(BAU Clinker Production by Pathway[Cement Production Pathway!], BAU Clinker Production Capacity by Pathway\
 		[Cement Production Pathway!])
-	  * BAU Cement Production Support Offered per Ton of Clinker by Program and Pathway[\
+	  * BAU Cement Production Support Available per Ton of Clinker by Program and Pathway[\
 		Cement Production Support Program,Cement Production Pathway!]
 	) * One Year
 	~	$
@@ -6016,6 +6051,12 @@ BAU Cement Residual Feedstock Use[Industrial Fuel]=
 		Use after Adjustments - mirror edits) scaled by one minus the cement \
 		module's feedstock share.
 	|
+
+BAU Cement Production Support Offered per Ton of Clinker by Program and Pathway[Cement Production Support Program,Cement Production Pathway]=
+	BAU Cement Production Support Available per Ton of Clinker by Program and Pathway[Cement Production Support Program,Cement Production Pathway]
+	* BAU Cement Production Support Program Elected[Cement Production Support Program,Cement Production Pathway]
+	~	$/metric ton
+	~		|
 
 BAU Cement Residual Process CO2=
 	BPE BAU Process Emissions[cement and other nonmetallic minerals 239,CO2]
@@ -25272,9 +25313,11 @@ Boolean Cement Fuel Present in Industry 239 Input Data[Industrial Fuel]= INITIAL
 	~	Dmnl
 	~	One for fuels that industry 239's input data (BIFU) actually contains, \
 		zero otherwise. This excludes only biomass, where the module books \
-		alternative kiln fuels that the legacy 239 data counts under other fuels. \
-		Adding them would create net-new energy and break start-year neutrality, \
-		so they stay inside the module.
+		alternative kiln fuels (tires, waste plastics, used oil). The AEO cement \
+		data behind BIFU carries none of them, so adding the module's BAU \
+		alternative fuels would add energy not in the calibrated 239 data. For \
+		these fuels only the energy used above the BAU fuel mix is added (see \
+		Cement Kiln Energy Use above BAU Fuel Mix by Fuel Type).
 	|
 
 Boolean Cost Driven Retirement Gate at Last Pass[Electricity Source]=
@@ -30344,10 +30387,265 @@ Cement Emissions Eligible for Free Allocation=
 	~	
 	|
 
+Boolean Use Cement Kiln Fuel Price Response=
+	1
+	~	Dmnl [0,1,1]
+	~	One lets conventional kilns shift among coal, natural gas, petroleum coke \
+		and alternative fuels as their costs, including carbon prices, change \
+		relative to the BAU case. Zero keeps the BAU fuel mix (the kiln fuel \
+		shift lever still applies).
+	|
+
+BAU Cement Kiln Fuel Choice Cost per Unit Energy[Industrial Fuel]=
+	(1 - Cement Petroleum Fuel Flag[Industrial Fuel])
+	* (BAU Industrial Fuel Cost per Unit Energy[cement and other nonmetallic minerals 239,Industrial Fuel]
+	  - BAU Industrial Fuel Carbon Tax Amount per Unit Energy[cement and other nonmetallic minerals 239,Industrial Fuel])
+	+ Cement Petroleum Fuel Flag[Industrial Fuel]
+	* (BAU Industrial Fuel Cost per Unit Energy[cement and other nonmetallic minerals 239,hard coal if]
+	  - BAU Industrial Fuel Carbon Tax Amount per Unit Energy[cement and other nonmetallic minerals 239,hard coal if])
+	+ BCTR BAU Carbon Tax Rate[industry sector]
+	* BFoICStCT BAU Fraction of Industry Category Subject to Carbon Tax[cement and other nonmetallic minerals 239]
+	* Cement Kiln Fuel Choice CO2 Intensity[Industrial Fuel]
+	/ Grams per Metric Ton CO2e / Grams Pollutant per Gram CO2e Unit Converter
+	~	$/BTU
+	~		|
+
+Cement Kiln Fuel Choice Cost per Unit Energy[Industrial Fuel]=
+	(1 - Cement Petroleum Fuel Flag[Industrial Fuel])
+	* (Industrial Fuel Cost per Unit Energy[cement and other nonmetallic minerals 239,Industrial Fuel]
+	  - Industrial Fuel Carbon Tax Amount per Unit Energy[cement and other nonmetallic minerals 239,Industrial Fuel])
+	+ Cement Petroleum Fuel Flag[Industrial Fuel]
+	* (Industrial Fuel Cost per Unit Energy[cement and other nonmetallic minerals 239,hard coal if]
+	  - Industrial Fuel Carbon Tax Amount per Unit Energy[cement and other nonmetallic minerals 239,hard coal if])
+	+ Carbon Tax Rate[industry sector]
+	* Fraction of Industry Category Subject to Carbon Tax[cement and other nonmetallic minerals 239]
+	* Cement Kiln Fuel Choice CO2 Intensity[Industrial Fuel]
+	/ Grams per Metric Ton CO2e / Grams Pollutant per Gram CO2e Unit Converter
+	~	$/BTU
+	~	Fuel price net of the generic fuel carbon tax, plus the carbon price on \
+		the fuel's CO2 as the kiln emits it. Petroleum coke, which rides the \
+		petroleum diesel and residual oil elements, is priced at the coal price \
+		(it trades near coal parity per BTU) with its own CO2 factor.
+	|
+
+Cement Kiln Fuel Choice CO2 Intensity[Industrial Fuel] :EXCEPT: [biomass if]=
+	Cement Fuel CO2 Emissions Intensity[Industrial Fuel]
+	* (1 - Cement Petroleum Fuel Flag[Industrial Fuel])
+	+ Cement Petroleum Coke CO2 Emissions Intensity
+	* Cement Petroleum Fuel Flag[Industrial Fuel] ~~|
+Cement Kiln Fuel Choice CO2 Intensity[biomass if]=
+	Cement Alternative Fuel Fossil Fraction
+	* Cement Alternative Fuel Fossil CO2 Emissions Intensity
+	~	g pollutant/BTU
+	~		|
+
+Cement Kiln Fuel Choice Flag[Industrial Fuel] :EXCEPT: [biomass if]=
+	Cement Kiln Fossil Fuel Flag[Industrial Fuel] ~~|
+Cement Kiln Fuel Choice Flag[biomass if]=
+	1
+	~	Dmnl
+	~	Fuels conventional kilns choose among: coal, natural gas, petroleum coke \
+		and alternative fuels (biomass element).
+	|
+
+Cement Kiln Fuel Choice Relative Weight[Industrial Fuel]=
+	IF THEN ELSE(
+	  Boolean Use Cement Kiln Fuel Price Response
+	  * Cement Kiln Fuel Choice Flag[Industrial Fuel]
+	  * Cement Kiln Fuel Choice Reference Cost > 0,
+	  EXP(
+	    Cement Kiln Fuel Logit Coefficient
+	    * (Cement Kiln Fuel Choice Cost per Unit Energy[Industrial Fuel]
+	      - BAU Cement Kiln Fuel Choice Cost per Unit Energy[Industrial Fuel])
+	    / Cement Kiln Fuel Choice Reference Cost),
+	  1)
+	~	Dmnl
+	~	Logit weight relative to BAU: the kiln logit coefficient applied to each fuel's cost change divided by \
+		the BAU average kiln fuel cost, so equal dollar changes move all fuels \
+		alike (the power form would treat a cheap fuel's carbon cost as a larger \
+		change). It is one whenever costs match BAU, so the BAU fuel mix is \
+		reproduced exactly.
+	|
+
+Cement Kiln Fuel Choice Reference Cost=
+	ZIDZ(
+	  SUM(
+	    Cement Energy Intensity by Pathway and Fuel This Year[dry kiln with precalciner,Industrial Fuel!]
+	    * Cement Kiln Fuel Choice Flag[Industrial Fuel!]
+	    * BAU Cement Kiln Fuel Choice Cost per Unit Energy[Industrial Fuel!]),
+	  Cement Kiln Choice Fuel Energy per Ton of Clinker by Pathway[dry kiln with precalciner])
+	~	$/BTU
+	~	BAU energy-weighted average cost of the conventional kiln's choice fuels.
+	|
+
+Cement Kiln Choice Fuel Energy per Ton of Clinker by Pathway[Cement Production Pathway]=
+	SUM(
+	  Cement Energy Intensity by Pathway and Fuel This Year[Cement Production Pathway,Industrial Fuel!]
+	  * Cement Kiln Fuel Choice Flag[Industrial Fuel!]
+	)
+	~	BTU/metric ton
+	~		|
+
+Cement Kiln Fuel Share after Price Response before Cap[Cement Production Pathway,Industrial Fuel]=
+	ZIDZ(
+	  Cement Energy Intensity by Pathway and Fuel This Year[Cement Production Pathway,Industrial Fuel]
+	  * Cement Kiln Fuel Choice Flag[Industrial Fuel]
+	  * Cement Kiln Fuel Choice Relative Weight[Industrial Fuel],
+	  SUM(
+	    Cement Energy Intensity by Pathway and Fuel This Year[Cement Production Pathway,Industrial Fuel!]
+	    * Cement Kiln Fuel Choice Flag[Industrial Fuel!]
+	    * Cement Kiln Fuel Choice Relative Weight[Industrial Fuel!])
+	)
+	~	Dmnl
+	~		|
+
+Cement Kiln Fuel Logit Coefficient=
+	-1.5
+	~	Dmnl
+	~	Logit coefficient for conventional kiln fuel choice: the cost change \
+		from BAU, divided by the BAU average kiln fuel cost, is multiplied by \
+		this. With this form, -1.5 gives about the same response to a high \
+		carbon price as the general industrial fuel choice logit (IELC, -3), \
+		and sits within econometric coal-gas substitution elasticities for \
+		industry (about 1.1 to 1.9; Stern 2012). GCAM uses -6 for cement \
+		process heat. Not calibrated to kiln data.
+	|
+
+Cement Kiln Solid Fuel Flag[Industrial Fuel] :EXCEPT: [hard coal if],[petroleum diesel if],[heavy or residual fuel oil if]=
+	0 ~~|
+Cement Kiln Solid Fuel Flag[hard coal if]=
+	1 ~~|
+Cement Kiln Solid Fuel Flag[petroleum diesel if]=
+	1 ~~|
+Cement Kiln Solid Fuel Flag[heavy or residual fuel oil if]=
+	1
+	~	Dmnl
+	~	Coal and petroleum coke (which rides the petroleum diesel and residual \
+		oil elements).
+	|
+
+Cement Maximum Switchable Share of Kiln Solid Fuel=
+	Cement Near Term Switchable Share of Kiln Solid Fuel
+	+ (Cement Long Term Switchable Share of Kiln Solid Fuel - Cement Near Term Switchable Share of Kiln Solid Fuel)
+	* MIN(1, MAX(0, ZIDZ(Time - INITIAL TIME,
+	    Cement Year Switchable Share of Kiln Solid Fuel Reaches Long Term Value - INITIAL TIME)))
+	~	Dmnl
+	~	Largest share of the BAU coal and petroleum coke kiln fuel that the \
+		price response can move to other fuels this year. It rises in a \
+		straight line from the near term value at the start of the run to the \
+		long term value, as burners and fuel handling are replaced.
+	|
+
+Cement Near Term Switchable Share of Kiln Solid Fuel=
+	0.5
+	~	Dmnl [0,1,0.05]
+	~	Share of kiln coal and petroleum coke that plants can move to other \
+		fuels with existing equipment. EIA's 2018 Manufacturing Energy \
+		Consumption Survey (Table 10.10, NAICS 327310) reports about 40 percent \
+		of cement coal as switchable within 30 days, almost all to natural gas; \
+		EPA's cement sector profile (2002 data) put it at about half.
+	|
+
+Cement Long Term Switchable Share of Kiln Solid Fuel=
+	0.9
+	~	Dmnl [0,1,0.05]
+	~	Share of kiln coal and petroleum coke that can be moved to other fuels \
+		once burners and fuel handling have been replaced. Kilns can run on \
+		gas alone (CSI/ECRA cement technology papers, 2017), and whole kiln \
+		fleets have switched within a decade (US in the 1970s, Egypt in \
+		2014-2015). Kept below one for plants with no gas supply.
+	|
+
+Cement Year Switchable Share of Kiln Solid Fuel Reaches Long Term Value=
+	2040
+	~	Year
+	~	About one burner replacement cycle after the start of the run.
+	|
+
+Cement Kiln Solid Fuel Share Floor[Cement Production Pathway]=
+	(1 - Cement Maximum Switchable Share of Kiln Solid Fuel)
+	* ZIDZ(
+	  SUM(Cement Energy Intensity by Pathway and Fuel This Year[Cement Production Pathway,Industrial Fuel!]
+	    * Cement Kiln Solid Fuel Flag[Industrial Fuel!]),
+	  Cement Kiln Choice Fuel Energy per Ton of Clinker by Pathway[Cement Production Pathway])
+	~	Dmnl
+	~		|
+
+Cement Kiln Solid Fuel Share before Floor[Cement Production Pathway]=
+	SUM(Cement Kiln Fuel Share after Price Response before Cap[Cement Production Pathway,Industrial Fuel!]
+	  * Cement Kiln Solid Fuel Flag[Industrial Fuel!])
+	~	Dmnl
+	~		|
+
+Cement Kiln Fuel Share after Solid Fuel Floor[Cement Production Pathway,Industrial Fuel]=
+	Cement Kiln Fuel Share after Price Response before Cap[Cement Production Pathway,Industrial Fuel]
+	* IF THEN ELSE(
+	  Cement Kiln Solid Fuel Share before Floor[Cement Production Pathway]
+	  < Cement Kiln Solid Fuel Share Floor[Cement Production Pathway],
+	  IF THEN ELSE(Cement Kiln Solid Fuel Flag[Industrial Fuel] > 0,
+	    ZIDZ(Cement Kiln Solid Fuel Share Floor[Cement Production Pathway],
+	      Cement Kiln Solid Fuel Share before Floor[Cement Production Pathway]),
+	    ZIDZ(1 - Cement Kiln Solid Fuel Share Floor[Cement Production Pathway],
+	      1 - Cement Kiln Solid Fuel Share before Floor[Cement Production Pathway])),
+	  1)
+	~	Dmnl
+	~	Holds coal plus petroleum coke at or above the floor, spreading the \
+		difference over the other choice fuels in proportion to their shares.
+	|
+
+Cement Maximum Alternative Fuel Share of Kiln Fuel=
+	0.6
+	~	Dmnl [0,1,0.05]
+	~	Ceiling on the alternative-fuel share of conventional kiln fuel under the \
+		price response. Leading European cement industries reach 60-70 percent; \
+		chlorine, ash and supply limit it. Never binds below the BAU share.
+	|
+
+Cement Kiln Fuel Share after Price Response[Cement Production Pathway,Industrial Fuel] :EXCEPT: [Cement Production Pathway,biomass if]=
+	Cement Kiln Fuel Share after Solid Fuel Floor[Cement Production Pathway,Industrial Fuel]
+	* ZIDZ(
+	  1 - Cement Kiln Fuel Share after Price Response[Cement Production Pathway,biomass if],
+	  1 - Cement Kiln Fuel Share after Solid Fuel Floor[Cement Production Pathway,biomass if]) ~~|
+Cement Kiln Fuel Share after Price Response[Cement Production Pathway,biomass if]=
+	MIN(
+	  Cement Kiln Fuel Share after Solid Fuel Floor[Cement Production Pathway,biomass if],
+	  MAX(Cement Maximum Alternative Fuel Share of Kiln Fuel,
+	    ZIDZ(Cement Energy Intensity by Pathway and Fuel This Year[Cement Production Pathway,biomass if],
+	      Cement Kiln Choice Fuel Energy per Ton of Clinker by Pathway[Cement Production Pathway])))
+	~	Dmnl
+	~	Fuel energy above the alternative-fuel ceiling is spread over the other \
+		choice fuels in proportion to their shares.
+	|
+
+Cement Energy Intensity by Pathway and Fuel after Price Response[Cement Production Pathway,Industrial Fuel]=
+	IF THEN ELSE(Cement Kiln Fuel Choice Flag[Industrial Fuel] > 0,
+	  Cement Kiln Choice Fuel Energy per Ton of Clinker by Pathway[Cement Production Pathway]
+	  * Cement Kiln Fuel Share after Price Response[Cement Production Pathway,Industrial Fuel],
+	  Cement Energy Intensity by Pathway and Fuel This Year[Cement Production Pathway,Industrial Fuel])
+	~	BTU/metric ton
+	~	Policy-case kiln fuel mix after conventional kilns respond to fuel costs. \
+		Total kiln fuel per ton is unchanged; only the mix moves.
+	|
+
+Cement Kiln Energy Use above BAU Fuel Mix by Fuel Type[Industrial Fuel]=
+	SUM(
+	  Clinker Production by Pathway[Cement Production Pathway!]
+	  * MAX(0,
+	    Cement Energy Intensity by Pathway and Fuel after Kiln Fuel Shift[Cement Production Pathway!,Industrial Fuel]
+	    - Cement Energy Intensity by Pathway and Fuel This Year[Cement Production Pathway!,Industrial Fuel])
+	  * Cement Energy Intensity Multiplier by Pathway[Cement Production Pathway!]
+	)
+	~	BTU/Year
+	~	Kiln fuel the policy case burns above the BAU fuel mix, from the kiln \
+		fuel shift lever and the price response. Added to industry 239 for fuels \
+		its input data lacks (biomass), so policy-driven alternative fuel reaches \
+		industry fuel use, fuel spending and biomass demand without changing BAU.
+	|
+
 Cement Energy Intensity by Pathway and Fuel after Kiln Fuel Shift[Cement Production Pathway\
 		,Industrial Fuel]=
 	MAX(0,
-  	Cement Energy Intensity by Pathway and Fuel This Year[Cement Production Pathway,Industrial Fuel\
+  	Cement Energy Intensity by Pathway and Fuel after Price Response[Cement Production Pathway,Industrial Fuel\
 		]
   	- Kiln Energy Shifted Away per Ton of Clinker by Pathway and Fuel[Cement Production Pathway\
 		,Industrial Fuel]
@@ -30397,24 +30695,13 @@ Cement Energy Use Process Shares[Industrial Fuel,industrial process end use]= IN
 	~	Dmnl
 	~		|
 
-Cement Expected Production Support per Ton of Clinker by Pathway[Cement Production Pathway\
-		]=
+Cement Expected Production Support per Ton of Clinker by Pathway[Cement Production Pathway]=
 	SUM(
-	  Cement Production Support Offered per Ton of Clinker by Program and Pathway[Cement Production Support Program\
-		!,Cement Production Pathway]
-	  * MIN(1, ZIDZ(
-	    1 - (1 + MAX(Cement Pathway Cost of Capital[Cement Production Pathway], 0.0001))\
-		 ^ (0 - Cement Production Support Term by Program[Cement Production Support Program\
-		!] / One Year),
-	    1 - (1 + MAX(Cement Pathway Cost of Capital[Cement Production Pathway], 0.0001))\
-		 ^ (0 - CPAL Cement Pathway Asset Life[Cement Production Pathway] / One Year)
-	  ))
+	  Cement Production Support Value per Ton of Clinker by Program and Pathway[Cement Production Support Program!,Cement Production Pathway]
+	  * Cement Production Support Program Elected[Cement Production Support Program!,Cement Production Pathway]
 	)
 	~	$/metric ton
-	~	Discounted at the pathway cost of capital, the rate that annualizes the \
-		plant's capital in its levelized cost, so a time-limited payment counts at \
-		its present value.
-	|
+	~		|
 
 Cement Expected Utilization for Investment Decisions=
 	SMOOTHI(
@@ -30831,7 +31118,10 @@ Cement Module Fuel Added to Industry 239 Energy Use by Fuel Type[Industrial Fuel
 		 [natural gas if],[hydrogen if]=
 	Cement Module Energy Use by Fuel Type[Industrial Fuel]
 	* (1 - Cement Fuel Feedstock Share[Industrial Fuel])
-	* Boolean Cement Fuel Present in Industry 239 Input Data[Industrial Fuel] ~~|
+	* Boolean Cement Fuel Present in Industry 239 Input Data[Industrial Fuel]
+	+ (1 - Boolean Cement Fuel Present in Industry 239 Input Data[Industrial Fuel])
+	* Cement Kiln Energy Use above BAU Fuel Mix by Fuel Type[Industrial Fuel]
+	* (1 - Cement Fuel Feedstock Share[Industrial Fuel]) ~~|
 Cement Module Fuel Added to Industry 239 Energy Use by Fuel Type[natural gas if]=
 	Cement Module Energy Use by Fuel Type[natural gas if]
 	* (1 - Cement Fuel Feedstock Share[natural gas if])
@@ -31007,14 +31297,82 @@ Cement Pathway Capital Recovery Factor[Cement Production Pathway]= ZIDZ(
 	|
 
 Cement Pathway Capital Subsidy Rate[Cement Production Pathway]=
-	MIN(1,
-	  BCPCS BAU Cement Pathway Capital Subsidy[Cement Production Pathway]
-	  + Perc Subsidy for Cement Pathway Capital Cost This Year[Cement Production Pathway\
-		]
-	  + Cement Pathway Clean Heat Investment Subsidy Rate[Cement Production Pathway]
-	)
+	Cement Pathway Capital Subsidy Rate before Election[Cement Production Pathway]
+	* Cement Investment Support Elected by Pathway[Cement Production Pathway]
 	~	Dmnl
 	~		|
+
+Cement Pathway Capital Subsidy Rate before Election[Cement Production Pathway]=
+	MIN(1,
+	  IF THEN ELSE(BACSS Boolean Allow Cement Subsidies to Stack > 0,
+	    BCPCS BAU Cement Pathway Capital Subsidy[Cement Production Pathway]
+	    + Perc Subsidy for Cement Pathway Capital Cost This Year[Cement Production Pathway]
+	    + Cement Pathway Clean Heat Investment Subsidy Rate[Cement Production Pathway],
+	    MAX(BCPCS BAU Cement Pathway Capital Subsidy[Cement Production Pathway],
+	      MAX(Perc Subsidy for Cement Pathway Capital Cost This Year[Cement Production Pathway],
+	        Cement Pathway Clean Heat Investment Subsidy Rate[Cement Production Pathway])))
+	)
+	~	Dmnl
+	~	With stacking off, only the largest of the investment incentives applies.
+	|
+
+BACSS Boolean Allow Cement Subsidies to Stack=
+	GET DIRECT CONSTANTS(
+	   'InputData/ctrl-settings/BACSS/BACSS.csv',
+	   ',',
+	   'B2*'
+	)
+	~	Dmnl [0,1,1]
+	~	One lets a new kiln collect every cement incentive it qualifies for. \
+		Zero makes it take only the one worth the most per ton of clinker \
+		(investment or one production support program), as when a project must \
+		elect an investment or a production credit.
+	|
+
+Cement Investment Support Value per Ton of Clinker by Pathway[Cement Production Pathway]=
+	Cement Pathway Capital Subsidy Rate before Election[Cement Production Pathway]
+	* Cement Pathway Capital Cost per Unit Annual Capacity Including Capture Equipment[Cement Production Pathway]
+	* Cement Pathway Capital Recovery Factor[Cement Production Pathway]
+	/ MAX(0.05, MIN(CUUB Cement Utilization Upper Bound, Cement Expected Utilization for Investment Decisions))
+	~	$/metric ton
+	~	The investment incentive spread over the clinker the kiln is expected to \
+		make, as it enters the levelized cost.
+	|
+
+Cement Investment Support Elected by Pathway[Cement Production Pathway]=
+	IF THEN ELSE(BACSS Boolean Allow Cement Subsidies to Stack > 0, 1,
+	  IF THEN ELSE(
+	    Cement Investment Support Value per Ton of Clinker by Pathway[Cement Production Pathway]
+	    >= VMAX(Cement Production Support Value per Ton of Clinker by Program and Pathway[Cement Production Support Program!,Cement Production Pathway]),
+	    1, 0))
+	~	Dmnl
+	~		|
+
+Cement Production Support Value per Ton of Clinker by Program and Pathway[Cement Production Support Program,Cement Production Pathway]=
+	Cement Production Support Available per Ton of Clinker by Program and Pathway[Cement Production Support Program,Cement Production Pathway]
+	* MIN(1, ZIDZ(
+	    1 - (1 + MAX(Cement Pathway Cost of Capital[Cement Production Pathway], 0.0001))\
+		 ^ (0 - Cement Production Support Term by Program[Cement Production Support Program] / One Year),
+	    1 - (1 + MAX(Cement Pathway Cost of Capital[Cement Production Pathway], 0.0001))\
+		 ^ (0 - CPAL Cement Pathway Asset Life[Cement Production Pathway] / One Year)
+	  ))
+	~	$/metric ton
+	~	Discounted at the pathway cost of capital, the rate that annualizes the \
+		plant's capital in its levelized cost, so a time-limited payment counts at \
+		its present value.
+	|
+
+Cement Production Support Program Elected[Cement Production Support Program,Cement Production Pathway]=
+	IF THEN ELSE(BACSS Boolean Allow Cement Subsidies to Stack > 0, 1,
+	  IF THEN ELSE(
+	    Cement Investment Support Elected by Pathway[Cement Production Pathway] = 0
+	    :AND: Cement Production Support Value per Ton of Clinker by Program and Pathway[Cement Production Support Program,Cement Production Pathway]
+	      >= VMAX(Cement Production Support Value per Ton of Clinker by Program and Pathway[Cement Production Support Program!,Cement Production Pathway]),
+	    1, 0))
+	~	Dmnl
+	~	With stacking off, a new kiln takes only the production support program \
+		worth the most per ton, and only if it beats the investment incentive.
+	|
 
 Cement Pathway Choice Weight[Cement Production Pathway]=
 	10000
@@ -31286,15 +31644,15 @@ Cement Production Pathway:
 	~	
 	~		|
 
-Cement Production Support Offered per Ton of Clinker by Program and Pathway[clean heat production credit\
+Cement Production Support Available per Ton of Clinker by Program and Pathway[clean heat production credit\
 		,Cement Production Pathway]=
 	CNBEIR Cement New Build Energy Intensity Ratio[Cement Production Pathway]
 	* Cement Pathway Clean Heat Production Subsidy per Ton of Clinker[Cement Production Pathway\
 		] ~~|
-Cement Production Support Offered per Ton of Clinker by Program and Pathway[low carbon production credit\
+Cement Production Support Available per Ton of Clinker by Program and Pathway[low carbon production credit\
 		,Cement Production Pathway]=
 	Low Carbon Cement Credit per Ton of Clinker[Cement Production Pathway] ~~|
-Cement Production Support Offered per Ton of Clinker by Program and Pathway[carbon contract for difference\
+Cement Production Support Available per Ton of Clinker by Program and Pathway[carbon contract for difference\
 		,Cement Production Pathway]=
 	Cement CCfD Payment per Ton CO2 Abated by Pathway[Cement Production Pathway]
 	* Cement CCfD Abatement per Ton of Clinker by Pathway[Cement Production Pathway]
@@ -31321,7 +31679,7 @@ Cement Production Support Paid by Program[Cement Production Support Program]= SU
 Cement Production Support Paid per Ton of Clinker by Program and Pathway[Cement Production Support Program\
 		,Cement Production Pathway] :EXCEPT: [carbon contract for difference,Cement Production Pathway\
 		]=
-	Cement Production Support Offered per Ton of Clinker by Program and Pathway[Cement Production Support Program\
+	Cement Production Support Available per Ton of Clinker by Program and Pathway[Cement Production Support Program\
 		,Cement Production Pathway] ~~|
 Cement Production Support Paid per Ton of Clinker by Program and Pathway[carbon contract for difference\
 		,Cement Production Pathway]=
@@ -31357,6 +31715,14 @@ Cement Replacement Alternative Cost per Ton of Clinker=
 	~	$/metric ton
 	~	The MIN keeps a slack market from ever pricing absorption above new-build \
 		cost.
+	|
+
+Cement Production Support Offered per Ton of Clinker by Program and Pathway[Cement Production Support Program,Cement Production Pathway]=
+	Cement Production Support Available per Ton of Clinker by Program and Pathway[Cement Production Support Program,Cement Production Pathway]
+	* Cement Production Support Program Elected[Cement Production Support Program,Cement Production Pathway]
+	~	$/metric ton
+	~	Support each program offers a new kiln, after the election when \
+		subsidies may not stack.
 	|
 
 Cement Replacement Blend Weight=
@@ -45705,7 +46071,7 @@ Fossil and Energy Utility Target ISIC Code:
 
 Fossil Kiln Energy per Ton of Clinker by Pathway and Fuel[Cement Production Pathway,Industrial Fuel\
 		]=
-	Cement Energy Intensity by Pathway and Fuel This Year[Cement Production Pathway,Industrial Fuel\
+	Cement Energy Intensity by Pathway and Fuel after Price Response[Cement Production Pathway,Industrial Fuel\
 		]
 	* Cement Kiln Fossil Fuel Flag[Industrial Fuel]
 	~	BTU/metric ton
