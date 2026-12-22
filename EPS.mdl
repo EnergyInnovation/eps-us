@@ -8763,12 +8763,12 @@ BAU Electricity Imports by Hour[Electricity Timeslice,Hour,current pass]=
 	~	MW*hr
 	~		|
 
-BAU Electricity Load in Reliability Peak Hour by Customer Group[Electricity Customer Group\
+BAU Electricity Load in Reliability Peak Hours by Customer Group[Electricity Customer Group\
 		]=
 	MAX(0,
 	SUM(BAU Electricity Demand by Hour by Customer Group[Electricity Customer Group,net peak day electricity timeslice\
 		!,Hour!]
-		* BAU Reliability Peak Hour Indicator[net peak day electricity timeslice!,Hour!])
+		* BAU Reliability Peak Hours Weight[net peak day electricity timeslice!,Hour!])
 	)
 	~	MW*hour
 	~		|
@@ -18024,6 +18024,24 @@ BAU Reliability Peak Hour Indicator[net peak day electricity timeslice,Hour]=
 		zero-when-not-short rule, so it marks the tightest hour every year.
 	|
 
+BAU Reliability Peak Hours Weight[net peak day electricity timeslice,Hour]=
+	MAX(
+	BAU Reliability Peak Hour Indicator[net peak day electricity timeslice,Hour],
+	1 - XIDZ(
+	  VMAX(BAU Net Electricity Demand Relative to Available Supply by Hour before Reliability Additions\
+		[net peak day electricity timeslice!,Hour!])
+	  - BAU Net Electricity Demand Relative to Available Supply by Hour before Reliability Additions\
+		[net peak day electricity timeslice,Hour],
+	  GCCSMB Generation Capacity Cost Sharing Margin Band
+	  * VMAX(BAU Total Electricity Demand by Hour before Net Imports[Electricity Timeslice!,Hour!]),
+	  1
+	)
+	)
+	~	Dmnl
+	~	1 in the tightest hour, falling in a straight line to 0 for an hour whose \
+		margin is looser than the tightest hour's by the band width or more.
+	|
+
 BAU Remaining CES Required Generation after Guaranteed Dispatch and RPS Dispatch=
 	MAX(0,
 	  SUM(BAU Total Electricity Demand by Hour After Demand Altering Technologies[Electricity Timeslice
@@ -18729,9 +18747,9 @@ BAU Share of Electricity Supplier Costs by Customer Group[Electricity Customer G
 	SUM(BAU Electricity Billed by Customer Group[Electricity Customer Group!])) ~~|
 BAU Share of Electricity Supplier Costs by Customer Group[Electricity Customer Group,\
 		generation capacity ecf]=
-	ZIDZ(BAU Electricity Load in Reliability Peak Hour by Customer Group[Electricity Customer Group\
+	ZIDZ(BAU Electricity Load in Reliability Peak Hours by Customer Group[Electricity Customer Group\
 		],
-	SUM(BAU Electricity Load in Reliability Peak Hour by Customer Group[Electricity Customer Group\
+	SUM(BAU Electricity Load in Reliability Peak Hours by Customer Group[Electricity Customer Group\
 		!])) ~~|
 BAU Share of Electricity Supplier Costs by Customer Group[Electricity Customer Group,\
 		transmission ecf]=
@@ -41987,12 +42005,12 @@ Electricity Imports by Hour[Electricity Timeslice,Hour,current pass]=
 	~	MW*hr
 	~		|
 
-Electricity Load in Reliability Peak Hour by Customer Group[Electricity Customer Group\
+Electricity Load in Reliability Peak Hours by Customer Group[Electricity Customer Group\
 		]=
 	MAX(0,
 	SUM(Electricity Demand by Hour by Customer Group[Electricity Customer Group,net peak day electricity timeslice\
 		!,Hour!]
-		* Reliability Peak Hour Indicator[net peak day electricity timeslice!,Hour!])
+		* Reliability Peak Hours Weight[net peak day electricity timeslice!,Hour!])
 	)
 	~	MW*hour
 	~		|
@@ -47803,6 +47821,18 @@ GCApLC Grams CO2e Avoided per LCFS Credit=
 	)
 	~	g pollutant/LCFS credit
 	~		|
+
+GCCSMB Generation Capacity Cost Sharing Margin Band=
+	GET DIRECT CONSTANTS(
+	   'InputData/ctrl-settings/GCCSMB/GCCSMB.csv',
+	   ',',
+	   'B2*'
+	)
+	~	Dmnl
+	~	Width of the band of near-tightest hours that count toward each customer \
+		group's share of generation capacity costs, as a fraction of the year's \
+		highest hourly demand. A value of 0 counts only the single tightest hour.
+	|
 
 GDPbES Guaranteed Dispatch Percentage by Electricity Source[Electricity Source]:INTERPOLATE:\
 		:=
@@ -74348,6 +74378,24 @@ Reliability Peak Hour Indicator[net peak day electricity timeslice,Hour]=
 		zero-when-not-short rule, so it marks the tightest hour every year.
 	|
 
+Reliability Peak Hours Weight[net peak day electricity timeslice,Hour]=
+	MAX(
+	Reliability Peak Hour Indicator[net peak day electricity timeslice,Hour],
+	1 - XIDZ(
+	  VMAX(Net Electricity Demand Relative to Available Supply by Hour before Reliability Additions\
+		[net peak day electricity timeslice!,Hour!])
+	  - Net Electricity Demand Relative to Available Supply by Hour before Reliability Additions\
+		[net peak day electricity timeslice,Hour],
+	  GCCSMB Generation Capacity Cost Sharing Margin Band
+	  * VMAX(Total Electricity Demand by Hour before Net Imports[Electricity Timeslice!,Hour!]),
+	  1
+	)
+	)
+	~	Dmnl
+	~	1 in the tightest hour, falling in a straight line to 0 for an hour whose \
+		margin is looser than the tightest hour's by the band width or more.
+	|
+
 Remaining Avoidable Process Emissions after Carbon Tax[Industry by Process Emissions Policy\
 		,Marginal Abatement Cost]=
 	MAX(
@@ -76338,9 +76386,9 @@ Share of Electricity Supplier Costs by Customer Group[Electricity Customer Group
 	SUM(Electricity Billed by Customer Group[Electricity Customer Group!])) ~~|
 Share of Electricity Supplier Costs by Customer Group[Electricity Customer Group,generation capacity ecf\
 		]=
-	ZIDZ(Electricity Load in Reliability Peak Hour by Customer Group[Electricity Customer Group\
+	ZIDZ(Electricity Load in Reliability Peak Hours by Customer Group[Electricity Customer Group\
 		],
-	SUM(Electricity Load in Reliability Peak Hour by Customer Group[Electricity Customer Group\
+	SUM(Electricity Load in Reliability Peak Hours by Customer Group[Electricity Customer Group\
 		!])) ~~|
 Share of Electricity Supplier Costs by Customer Group[Electricity Customer Group,transmission ecf\
 		]=
@@ -101646,424 +101694,438 @@ Sharing Each Cost Among Customer Groups
 10,148,System Peak Hours Indicator,6351,577,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,149,Electricity Load in System Peak Hours by Customer Group,6621,577,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,150,Reliability Peak Hour Indicator,6351,692,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,151,Electricity Load in Reliability Peak Hour by Customer Group,6621,692,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,152,SoEDaDVbECG Share of Electricity Delivered at Distribution Voltage by Electricity Customer Group,6351,807,75,48,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,153,Distribution Voltage Peak Load by Customer Group,6621,807,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,154,Share of Electricity Supplier Costs by Customer Group,6972,634,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,151,Electricity Load in Reliability Peak Hours by Customer Group,6621,807,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,152,SoEDaDVbECG Share of Electricity Delivered at Distribution Voltage by Electricity Customer Group,6351,922,75,48,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,153,Distribution Voltage Peak Load by Customer Group,6621,922,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,154,Share of Electricity Supplier Costs by Customer Group,6972,692,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
 10,155,Electricity Demand by Hour by Customer Group,6621,347,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,156,Marginal Dispatch Cost by Hour,6351,462,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
 10,157,SHELF Days per Electricity Timeslice,6351,347,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
 10,158,Total Electricity Demand by Hour before Net Imports,6081,577,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,159,Net Electricity Demand Relative to Available Supply by Hour before Reliability Additions,6081,692,75,48,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 10,160,Electricity Demand by Hour by Customer Group,6081,462,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,161,Electricity Demand by Hour by Customer Group,6891,807,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,162,Electricity Billed by Customer Group,6972,519,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,161,Electricity Demand by Hour by Customer Group,6891,922,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,162,Electricity Billed by Customer Group,6972,577,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,163,148,149,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,164,150,151,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,165,152,153,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,166,147,154,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,167,151,154,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,168,149,154,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,169,153,154,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,170,155,147,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,171,156,147,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,172,157,147,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,173,158,148,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,174,159,150,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,175,160,149,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,176,161,151,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,177,161,153,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,178,162,154,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,179,0,699,1187,699,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+1,164,152,153,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,165,147,154,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,166,151,154,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,167,149,154,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,168,153,154,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,169,155,147,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,170,156,147,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,171,157,147,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,172,158,148,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,173,159,150,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,174,160,149,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,175,161,151,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,176,161,153,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,177,162,154,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,178,0,699,1187,699,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Allocating Costs to Customer Groups
-10,180,Share of Electricity Supplier Costs Recovered from Retail Customers,375,1429,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,181,Capacity Market Repayment by Customer Group,375,1659,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,182,Electricity Supplier Costs Allocated to Customer Group,645,1544,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,183,Electricity Supplier Costs Allocated per Unit Electricity Billed by Customer Group,969,1544,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,184,Last Year Electricity Supplier Costs Allocated per Unit Electricity Billed by Customer Group,1293,1544,75,48,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,185,Electricity Supplier Costs by Function,645,1429,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,186,Share of Electricity Supplier Costs by Customer Group,645,1659,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,187,SoEDtICoS Share of Electricity Demand that Is Cost of Service,375,1544,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,188,This Year Capacity Market Repayment,915,1429,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,189,Electricity Supplier Costs by Function,105,1429,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,190,Amount Spent on Thermal Battery Grid Charging Electricity,105,1314,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,191,Total Capacity Market Costs,375,1774,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,192,Repayment Period for Capacity Market Charges,105,1659,75,27,8,2,0,7,-1,0,0,0,128-128-128,191-255-191,|||128-128-128,0,0,0,0,0,0
-10,193,Electricity Billed by Customer Group,969,1659,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,194,181,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,195,180,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,179,Share of Electricity Supplier Costs Recovered from Retail Customers,375,1429,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,180,Capacity Market Repayment by Customer Group,375,1659,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,181,Electricity Supplier Costs Allocated to Customer Group,645,1544,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,182,Electricity Supplier Costs Allocated per Unit Electricity Billed by Customer Group,969,1544,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,183,Last Year Electricity Supplier Costs Allocated per Unit Electricity Billed by Customer Group,1293,1544,75,48,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,184,Electricity Supplier Costs by Function,645,1429,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,185,Share of Electricity Supplier Costs by Customer Group,645,1659,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,186,SoEDtICoS Share of Electricity Demand that Is Cost of Service,375,1544,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,187,This Year Capacity Market Repayment,915,1429,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,188,Electricity Supplier Costs by Function,105,1429,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,189,Amount Spent on Thermal Battery Grid Charging Electricity,105,1314,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,190,Total Capacity Market Costs,375,1774,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,191,Repayment Period for Capacity Market Charges,105,1659,75,27,8,2,0,7,-1,0,0,0,128-128-128,191-255-191,|||128-128-128,0,0,0,0,0,0
+10,192,Electricity Billed by Customer Group,969,1659,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,193,180,181,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,194,179,181,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,195,181,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,196,182,183,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,197,183,184,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,198,185,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,199,186,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,200,187,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,201,188,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,202,189,180,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,197,184,181,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,198,185,181,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,199,186,181,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,200,187,181,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,201,188,179,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,202,189,179,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,203,190,180,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,204,191,181,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,205,186,181,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,206,192,181,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,207,193,183,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,208,0,2364,1187,726,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+1,204,185,180,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,205,191,180,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,206,192,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,207,0,2364,1187,726,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Setting Each Group's Price
-10,209,IEPRbIC Industrial Electricity Price Ratio by Industry Category,1743,1429,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-10,210,Start Year Electricity Price by Customer Group,2013,1429,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,211,Start Year Electricity Supplier Costs Allocated per Unit Electricity Billed by Customer Group,2013,1659,75,48,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,212,Additional Retail Electricity Costs per Unit Electricity Billed by Customer Group,2337,1544,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,213,This Year Pretax Electricity Price by Customer Group,2985,1544,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-192-128,|||0-0-0,0,0,0,0,0,0
-10,214,Last Year Additional Retail Electricity Costs per Unit Electricity Billed by Customer Group,2661,1544,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,215,Start Year Electricity Price by Customer Group,2985,1429,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,216,Last Year Electricity Supplier Costs Allocated per Unit Electricity Billed by Customer Group,2985,1659,75,48,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,217,Start Year Electricity Prices by Sector,2013,1314,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,218,BAU Electricity Supplier Costs Allocated per Unit Electricity Billed by Customer Group,2013,1544,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,219,209,210,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,220,210,212,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,221,211,212,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,222,212,214,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,223,214,213,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,224,215,213,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,225,216,213,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,208,IEPRbIC Industrial Electricity Price Ratio by Industry Category,1743,1429,75,34,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,209,Start Year Electricity Price by Customer Group,2013,1429,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,210,Start Year Electricity Supplier Costs Allocated per Unit Electricity Billed by Customer Group,2013,1659,75,48,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,211,Additional Retail Electricity Costs per Unit Electricity Billed by Customer Group,2337,1544,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,212,This Year Pretax Electricity Price by Customer Group,2985,1544,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-192-128,|||0-0-0,0,0,0,0,0,0
+10,213,Last Year Additional Retail Electricity Costs per Unit Electricity Billed by Customer Group,2661,1544,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,214,Start Year Electricity Price by Customer Group,2985,1429,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,215,Last Year Electricity Supplier Costs Allocated per Unit Electricity Billed by Customer Group,2985,1659,75,48,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,216,Start Year Electricity Prices by Sector,2013,1314,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,217,BAU Electricity Supplier Costs Allocated per Unit Electricity Billed by Customer Group,2013,1544,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,218,208,209,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,219,209,211,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,220,210,211,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,221,211,213,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,222,213,212,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,223,214,212,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,224,215,212,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,225,216,209,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,226,217,210,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,227,218,211,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,228,0,3732,1187,402,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+12,227,0,3732,1187,402,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 Passing Group Prices to Sector Prices
-10,229,Last Year Electricity Billed by Customer Group,3435,1422,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,230,Electricity Price Difference from Sector Price by Customer Group,3705,1537,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,231,Five Year Average Pretax Electricity Price by Industry Category,3435,1767,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,232,Average Five Year Prior Pretax Electricity Price by Industry Category,3705,1767,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,233,Electricity Price Difference from Sector Price in Future Years by Industry Category,4029,1767,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,234,This Year Pretax Electricity Price by Customer Group,3705,1422,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,235,This Year Pretax Electricity Price by Sector,3705,1652,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,236,Electricity Billed by Customer Group,3435,1307,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,237,This Year Pretax Electricity Price by Customer Group,3435,1652,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,238,Average Five Year Prior Pretax Electricity Price by Sector,4029,1652,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-0-0,|||128-128-128,0,0,0,0,0,0
+10,228,Last Year Electricity Billed by Customer Group,3435,1422,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,229,Electricity Price Difference from Sector Price by Customer Group,3705,1537,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,230,Five Year Average Pretax Electricity Price by Industry Category,3435,1767,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,231,Average Five Year Prior Pretax Electricity Price by Industry Category,3705,1767,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,232,Electricity Price Difference from Sector Price in Future Years by Industry Category,4029,1767,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,233,This Year Pretax Electricity Price by Customer Group,3705,1422,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,234,This Year Pretax Electricity Price by Sector,3705,1652,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,235,Electricity Billed by Customer Group,3435,1307,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,236,This Year Pretax Electricity Price by Customer Group,3435,1652,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,237,Average Five Year Prior Pretax Electricity Price by Sector,4029,1652,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-0-0,|||128-128-128,0,0,0,0,0,0
+1,238,230,231,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,239,231,232,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,240,232,233,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,241,234,230,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,242,235,230,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,243,236,229,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,244,237,231,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,245,238,233,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,246,0,402,2368,402,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+1,240,233,229,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,241,234,229,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,242,235,228,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,243,236,230,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,244,237,232,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,245,0,402,2368,402,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 BAU Splitting Wires and Battery Financing
-10,247,BAU Repayment of Financing for Transmission Capital Expenditures,375,2691,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,248,BAU Repayment of Financing for Distribution Capital Expenditures,375,2829,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,249,BAU Repayment of Financing for Grid Battery Capital Expenditures,699,2760,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,250,BAU Transmission Construction Costs,375,2576,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,251,Capital Recovery Factor for Other Electricity Sector Investments,105,2691,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,252,RPfFESCC Repayment Period for Financed Electricity Sector Capital Costs,105,2576,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,253,BAU Distribution Construction Costs,375,2944,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,254,Capital Recovery Factor for Other Electricity Sector Investments,105,2829,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,255,RPfFESCC Repayment Period for Financed Electricity Sector Capital Costs,105,2944,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,256,BAU Repayment of Financing for Change in Electricity Sector Capital Expenditures including Construction Subsidies,699,2645,75,62,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,257,247,249,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,258,248,249,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,259,250,247,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,260,251,247,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,246,BAU Repayment of Financing for Transmission Capital Expenditures,375,2691,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,247,BAU Repayment of Financing for Distribution Capital Expenditures,375,2829,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,248,BAU Repayment of Financing for Grid Battery Capital Expenditures,699,2760,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,249,BAU Transmission Construction Costs,375,2576,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,250,Capital Recovery Factor for Other Electricity Sector Investments,105,2691,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,251,RPfFESCC Repayment Period for Financed Electricity Sector Capital Costs,105,2576,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,252,BAU Distribution Construction Costs,375,2944,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,253,Capital Recovery Factor for Other Electricity Sector Investments,105,2829,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,254,RPfFESCC Repayment Period for Financed Electricity Sector Capital Costs,105,2944,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,255,BAU Repayment of Financing for Change in Electricity Sector Capital Expenditures including Construction Subsidies,699,2645,75,62,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,256,246,248,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,257,247,248,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,258,249,246,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,259,250,246,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,260,251,246,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,261,252,247,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,262,253,248,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,263,254,248,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,262,253,247,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,263,254,247,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,264,255,248,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,265,256,249,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,266,0,1554,2368,510,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+12,265,0,1554,2368,510,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 BAU Supplier Costs by Cause under Market Rates
-10,267,BAU Electricity Supplier Costs by Function for Market Rates,1689,2799,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,268,BAU Wholesale Energy Market Costs,1689,2684,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,269,BAU Amount Spent on Importing Electricity,1689,2914,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,270,BAU Electricity Sector Carbon Tax Rebate due to CCS,1419,2799,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,271,BAU This Year Ongoing CES Costs,1419,2684,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,272,BAU This Year Capacity Market Repayment,1959,2684,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,273,BAU Electricity Supplier Other Expenditures,1419,2914,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,274,BAU Repayment of Financing for Grid Battery Capital Expenditures,1959,2914,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,275,SYTaDC Start Year Transmission Capital Costs,1419,2569,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,276,BAU Transmission OM Costs,1959,2569,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,277,BAU Repayment of Financing for Transmission Capital Expenditures,1419,3029,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,278,SYTaDC Start Year Distribution Capital Costs,1959,3029,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,279,BAU Distribution OM Costs,1959,2799,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,280,BAU Repayment of Financing for Distribution Capital Expenditures,1149,2684,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,281,268,267,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,282,269,267,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,283,270,267,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,284,271,267,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,285,272,267,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,286,273,267,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,287,274,267,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,288,275,267,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,289,276,267,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,290,277,267,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,291,278,267,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,292,279,267,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,293,280,267,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,294,0,2989,2368,685,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,266,BAU Electricity Supplier Costs by Function for Market Rates,1689,2799,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,267,BAU Wholesale Energy Market Costs,1689,2684,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,268,BAU Amount Spent on Importing Electricity,1689,2914,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,269,BAU Electricity Sector Carbon Tax Rebate due to CCS,1419,2799,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,270,BAU This Year Ongoing CES Costs,1419,2684,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,271,BAU This Year Capacity Market Repayment,1959,2684,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,272,BAU Electricity Supplier Other Expenditures,1419,2914,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,273,BAU Repayment of Financing for Grid Battery Capital Expenditures,1959,2914,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,274,SYTaDC Start Year Transmission Capital Costs,1419,2569,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,275,BAU Transmission OM Costs,1959,2569,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,276,BAU Repayment of Financing for Transmission Capital Expenditures,1419,3029,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,277,SYTaDC Start Year Distribution Capital Costs,1959,3029,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,278,BAU Distribution OM Costs,1959,2799,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,279,BAU Repayment of Financing for Distribution Capital Expenditures,1149,2684,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,280,267,266,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,281,268,266,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,282,269,266,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,283,270,266,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,284,271,266,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,285,272,266,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,286,273,266,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,287,274,266,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,288,275,266,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,289,276,266,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,290,277,266,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,291,278,266,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,292,279,266,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,293,0,2989,2368,685,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 BAU Supplier Costs by Cause under Cost of Service Rates
-10,295,BAU Cost of Service Generation Fixed Costs,2679,2863,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,296,BAU Electricity Supplier Costs by Function for Cost of Service Rates,3030,2932,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,297,SoCoSGFCAbP Share of Cost of Service Generation Fixed Costs Allocated by Peak,2679,3001,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,298,BAU Generation Costs,3030,2817,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,299,BAU Elec Supplier Fixed OM Costs,3030,3047,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,300,BAU Amount Spent on Importing Electricity,3300,2817,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,301,BAU Electricity Sector CCS Transportation and Storage Costs,2760,2760,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,302,BAU Electricity Sector Carbon Tax Rebate due to CCS,2760,3105,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,303,BAU This Year CCS Subsidies Paid,3300,3047,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,304,BAU This Year Ongoing Subsidies Paid per Unit Electricity Output,3300,2702,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,305,BAU This Year Ongoing CES Costs,2760,3220,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,306,BAU Electricity Supplier Other Expenditures,3300,2932,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,307,BAU Repayment of Financing for Grid Battery Capital Expenditures,3300,3220,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,308,SYTaDC Start Year Transmission Capital Costs,2490,2932,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,309,BAU Transmission OM Costs,3570,3047,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,310,BAU Repayment of Financing for Transmission Capital Expenditures,2625,2472,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,311,SYTaDC Start Year Distribution Capital Costs,3570,2817,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,312,BAU Distribution OM Costs,3030,2760,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,313,BAU Repayment of Financing for Distribution Capital Expenditures,3030,2645,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,314,BAU Elec Supplier Fixed OM Costs,2679,2691,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,315,BAU Annual Cost Recovery for Capacity Construction and Retrofits,2409,2691,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,316,BAU Annual Cost to Keep Generation Capacity Online Past Repayment Period,2409,2806,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,317,295,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,318,298,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,319,299,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,320,300,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,321,301,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,322,302,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,323,303,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,324,304,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,325,297,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,326,305,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,327,306,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,328,307,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,329,308,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,330,309,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,331,310,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,332,311,296,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,333,312,296,1,0,0,0,0,128,0,-1--1--1,,1|(2900,2846)|
-1,334,313,296,1,0,0,0,0,128,0,-1--1--1,,1|(2940,2788)|
-1,335,314,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,336,315,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,337,316,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,338,0,4155,2368,240,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,294,BAU Cost of Service Generation Fixed Costs,2679,2863,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,295,BAU Electricity Supplier Costs by Function for Cost of Service Rates,3030,2932,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,296,SoCoSGFCAbP Share of Cost of Service Generation Fixed Costs Allocated by Peak,2679,3001,75,41,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,297,BAU Generation Costs,3030,2817,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,298,BAU Elec Supplier Fixed OM Costs,3030,3047,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,299,BAU Amount Spent on Importing Electricity,3300,2817,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,300,BAU Electricity Sector CCS Transportation and Storage Costs,2760,2760,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,301,BAU Electricity Sector Carbon Tax Rebate due to CCS,2760,3105,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,302,BAU This Year CCS Subsidies Paid,3300,3047,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,303,BAU This Year Ongoing Subsidies Paid per Unit Electricity Output,3300,2702,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,304,BAU This Year Ongoing CES Costs,2760,3220,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,305,BAU Electricity Supplier Other Expenditures,3300,2932,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,306,BAU Repayment of Financing for Grid Battery Capital Expenditures,3300,3220,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,307,SYTaDC Start Year Transmission Capital Costs,2490,2932,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,308,BAU Transmission OM Costs,3570,3047,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,309,BAU Repayment of Financing for Transmission Capital Expenditures,2625,2472,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,310,SYTaDC Start Year Distribution Capital Costs,3570,2817,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,311,BAU Distribution OM Costs,3030,2760,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,312,BAU Repayment of Financing for Distribution Capital Expenditures,3030,2645,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,313,BAU Elec Supplier Fixed OM Costs,2679,2691,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,314,BAU Annual Cost Recovery for Capacity Construction and Retrofits,2409,2691,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,315,BAU Annual Cost to Keep Generation Capacity Online Past Repayment Period,2409,2806,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,316,294,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,317,297,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,318,298,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,319,299,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,320,300,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,321,301,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,322,302,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,323,303,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,324,296,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,325,304,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,326,305,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,327,306,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,328,307,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,329,308,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,330,309,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,331,310,295,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,332,311,295,1,0,0,0,0,128,0,-1--1--1,,1|(2900,2846)|
+1,333,312,295,1,0,0,0,0,128,0,-1--1--1,,1|(2940,2788)|
+1,334,313,294,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,335,314,294,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,336,315,294,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,337,0,4155,2368,240,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 BAU Blending the Two Rate Regimes
-10,339,BAU Electricity Supplier Costs by Function,4290,2691,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,340,SoEDtICoS Share of Electricity Demand that Is Cost of Service,4020,2576,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,341,BAU Electricity Supplier Costs by Function for Market Rates,4290,2576,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,342,BAU Electricity Supplier Costs by Function for Cost of Service Rates,4290,2806,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,343,341,339,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,344,340,339,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,345,342,339,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,346,0,5185,2368,550,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,338,BAU Electricity Supplier Costs by Function,4290,2691,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,339,SoEDtICoS Share of Electricity Demand that Is Cost of Service,4020,2576,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,340,BAU Electricity Supplier Costs by Function for Market Rates,4290,2576,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,341,BAU Electricity Supplier Costs by Function for Cost of Service Rates,4290,2806,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,342,340,338,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,343,339,338,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,344,341,338,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,345,0,5185,2368,550,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 BAU Measuring Each Customer Group's Load
-10,347,BAU Electricity Demand Scaling for Losses and Own Use,5010,2806,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,348,BAU Electricity Demand by Hour by Customer Group,5361,2806,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,349,BAU Electricity Billed by Customer Group,5361,3093,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,350,BAU Total Industrial Electricity Demand by Hour Before CCS,5361,2691,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,351,BAU Fuel Used for CCS by Industry Sector,5361,2921,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,352,Adjusted Load Factors for Industrial CCS,5091,2691,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,353,BAU Buildings Sector Electricity Demand by Hour,5631,2691,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,354,BAU Hourly Output from Distributed Electricity Capacity by Building Type,5091,2921,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,355,BAU Transportation Sector Electricity Demand,5631,2921,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,356,Adjusted Load Factors for Transporation Sector,5091,2576,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,357,BAU District Heat Electricity Demand,5631,2576,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,358,BAU Hydrogen Sector Grid Electricity Demand,5091,3093,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,359,Adjusted Load Factors for District Heat and Hydrogen Sectors,5631,2806,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,360,BAU Geoengineering Sector Electricity Demand,5631,3093,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,361,Adjusted Load Factors for Geoengineering Sector,4821,2691,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,362,BAU Electricity Demand by Industry,5361,3208,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,363,BAU Building Components Energy Use Excluding Zero Cost Distributed Fuel Use,5091,3208,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,364,BAU Transportation Sector Electricity Demand,5631,3208,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,365,BAU District Heat Electricity Demand,5091,3323,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
-10,366,BAU Total Electricity Demand after TnD Losses and Own Use,4740,2806,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,367,BAU Total Electricity Demand,4875,2921,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-1,368,347,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,369,350,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,370,351,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,371,352,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,372,353,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,373,354,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,374,355,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,375,356,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,376,357,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,377,358,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,378,359,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,379,360,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,346,BAU Electricity Demand Scaling for Losses and Own Use,5010,2806,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,347,BAU Electricity Demand by Hour by Customer Group,5361,2806,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,348,BAU Electricity Billed by Customer Group,5361,3093,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,349,BAU Total Industrial Electricity Demand by Hour Before CCS,5361,2691,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,350,BAU Fuel Used for CCS by Industry Sector,5361,2921,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,351,Adjusted Load Factors for Industrial CCS,5091,2691,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,352,BAU Buildings Sector Electricity Demand by Hour,5631,2691,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,353,BAU Hourly Output from Distributed Electricity Capacity by Building Type,5091,2921,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,354,BAU Transportation Sector Electricity Demand,5631,2921,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,355,Adjusted Load Factors for Transporation Sector,5091,2576,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,356,BAU District Heat Electricity Demand,5631,2576,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,357,BAU Hydrogen Sector Grid Electricity Demand,5091,3093,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,358,Adjusted Load Factors for District Heat and Hydrogen Sectors,5631,2806,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,359,BAU Geoengineering Sector Electricity Demand,5631,3093,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,360,Adjusted Load Factors for Geoengineering Sector,4821,2691,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,361,BAU Electricity Demand by Industry,5361,3208,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,362,BAU Building Components Energy Use Excluding Zero Cost Distributed Fuel Use,5091,3208,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,363,BAU Transportation Sector Electricity Demand,5631,3208,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,364,BAU District Heat Electricity Demand,5091,3323,75,20,8,2,0,7,-1,0,0,0,128-128-128,255-192-128,|||128-128-128,0,0,0,0,0,0
+10,365,BAU Total Electricity Demand after TnD Losses and Own Use,4740,2806,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,366,BAU Total Electricity Demand,4875,2921,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+1,367,346,347,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,368,349,347,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,369,350,347,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,370,351,347,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,371,352,347,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,372,353,347,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,373,354,347,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,374,355,347,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,375,356,347,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,376,357,347,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,377,358,347,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,378,359,347,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,379,360,347,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 1,380,361,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,381,362,349,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,382,363,349,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,383,364,349,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,384,365,349,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,385,358,349,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,386,360,349,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,387,366,347,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,388,367,347,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,389,0,6526,2368,550,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+1,381,362,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,382,363,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,383,364,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,384,357,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,385,359,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,386,365,346,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,387,366,346,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,388,0,6526,2368,550,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 BAU Sharing Each Cost Among Customer Groups
-10,390,BAU Marginal Cost Weighted Electricity Use by Customer Group,6621,2684,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,391,BAU System Peak Hours Indicator,6351,2799,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,392,BAU Electricity Load in System Peak Hours by Customer Group,6621,2799,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,393,BAU Reliability Peak Hour Indicator,6351,2914,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,394,BAU Electricity Load in Reliability Peak Hour by Customer Group,6621,2914,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,395,BAU Distribution Voltage Peak Load by Customer Group,6621,3029,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,396,BAU Share of Electricity Supplier Costs by Customer Group,6972,2856,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,397,SoEDaDVbECG Share of Electricity Delivered at Distribution Voltage by Electricity Customer Group,6351,3029,75,48,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,398,BAU Electricity Demand by Hour by Customer Group,6621,2569,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,399,BAU Marginal Dispatch Cost by Hour,6351,2684,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,400,SHELF Days per Electricity Timeslice,6351,2569,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-10,401,BAU Electricity Demand by Hour by Customer Group,6621,3144,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,402,BAU Total Electricity Demand by Hour before Net Imports,6081,2799,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,403,BAU Net Electricity Demand Relative to Available Supply by Hour before Reliability Additions,6081,2914,75,48,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,404,BAU Electricity Demand by Hour by Customer Group,6081,2684,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,405,BAU Electricity Demand by Hour by Customer Group,6891,3029,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,406,BAU Electricity Billed by Customer Group,6972,2741,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,407,391,392,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,408,393,394,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,409,390,396,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,410,394,396,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,411,392,396,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,412,395,396,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,413,398,390,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,414,399,390,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,415,400,390,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,416,401,395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,417,397,395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,418,402,391,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,419,403,393,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,420,404,392,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,421,405,394,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,422,406,396,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,423,0,699,3443,699,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,389,BAU Marginal Cost Weighted Electricity Use by Customer Group,6621,2684,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,390,BAU System Peak Hours Indicator,6351,2799,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,391,BAU Electricity Load in System Peak Hours by Customer Group,6621,2799,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,392,BAU Reliability Peak Hour Indicator,6351,2914,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,393,BAU Electricity Load in Reliability Peak Hours by Customer Group,6621,3029,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,394,BAU Distribution Voltage Peak Load by Customer Group,6621,3144,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,395,BAU Share of Electricity Supplier Costs by Customer Group,6972,2914,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,396,SoEDaDVbECG Share of Electricity Delivered at Distribution Voltage by Electricity Customer Group,6351,3144,75,48,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,397,BAU Electricity Demand by Hour by Customer Group,6621,2569,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,398,BAU Marginal Dispatch Cost by Hour,6351,2684,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,399,SHELF Days per Electricity Timeslice,6351,2569,75,27,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,400,BAU Electricity Demand by Hour by Customer Group,6621,3259,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,401,BAU Total Electricity Demand by Hour before Net Imports,6081,2799,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,402,BAU Net Electricity Demand Relative to Available Supply by Hour before Reliability Additions,6081,2914,75,48,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,403,BAU Electricity Demand by Hour by Customer Group,6081,2684,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,404,BAU Electricity Demand by Hour by Customer Group,6891,3144,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,405,BAU Electricity Billed by Customer Group,6972,2799,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,406,390,391,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,407,389,395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,408,393,395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,409,391,395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,410,394,395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,411,397,389,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,412,398,389,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,413,399,389,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,414,400,394,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,415,396,394,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,416,401,390,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,417,402,392,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,418,403,391,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,419,404,393,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,420,405,395,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,421,0,699,3443,699,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 BAU Allocating Costs to Customer Groups
-10,424,BAU Share of Electricity Supplier Costs Recovered from Retail Customers,375,3685,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,425,BAU Capacity Market Repayment by Customer Group,375,3915,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,426,BAU Electricity Supplier Costs Allocated to Customer Group,645,3800,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,427,BAU Electricity Supplier Costs Allocated per Unit Electricity Billed by Customer Group,969,3800,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,428,BAU Last Year Electricity Supplier Costs Allocated per Unit Electricity Billed by Customer Group,1293,3800,75,48,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,429,BAU Electricity Supplier Costs by Function,645,3685,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,430,BAU Share of Electricity Supplier Costs by Customer Group,645,3915,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,431,SoEDtICoS Share of Electricity Demand that Is Cost of Service,375,3800,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,432,BAU This Year Capacity Market Repayment,915,3685,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,433,BAU Electricity Supplier Costs by Function,105,3685,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
-10,434,BAU Amount Spent on Thermal Battery Grid Charging Electricity,105,3570,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,435,BAU Total Capacity Market Costs,375,4030,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,436,Repayment Period for Capacity Market Charges,105,3915,75,27,8,2,0,7,-1,0,0,0,128-128-128,191-255-191,|||128-128-128,0,0,0,0,0,0
-10,437,BAU Electricity Billed by Customer Group,969,3915,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,438,425,426,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,439,424,426,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,440,426,427,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,441,427,428,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,442,429,426,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,443,430,426,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,444,431,426,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,445,432,426,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,446,433,424,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,447,434,424,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,448,435,425,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,449,430,425,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,450,436,425,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,451,437,427,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,452,0,2364,3443,726,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,422,BAU Share of Electricity Supplier Costs Recovered from Retail Customers,375,3685,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,423,BAU Capacity Market Repayment by Customer Group,375,3915,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,424,BAU Electricity Supplier Costs Allocated to Customer Group,645,3800,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,425,BAU Electricity Supplier Costs Allocated per Unit Electricity Billed by Customer Group,969,3800,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,426,BAU Last Year Electricity Supplier Costs Allocated per Unit Electricity Billed by Customer Group,1293,3800,75,48,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,427,BAU Electricity Supplier Costs by Function,645,3685,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,428,BAU Share of Electricity Supplier Costs by Customer Group,645,3915,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,429,SoEDtICoS Share of Electricity Demand that Is Cost of Service,375,3800,75,34,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,430,BAU This Year Capacity Market Repayment,915,3685,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,431,BAU Electricity Supplier Costs by Function,105,3685,75,20,8,2,0,7,-1,0,0,0,128-128-128,192-128-192,|||128-128-128,0,0,0,0,0,0
+10,432,BAU Amount Spent on Thermal Battery Grid Charging Electricity,105,3570,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,433,BAU Total Capacity Market Costs,375,4030,75,20,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,434,Repayment Period for Capacity Market Charges,105,3915,75,27,8,2,0,7,-1,0,0,0,128-128-128,191-255-191,|||128-128-128,0,0,0,0,0,0
+10,435,BAU Electricity Billed by Customer Group,969,3915,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,436,423,424,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,437,422,424,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,438,424,425,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,439,425,426,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,440,427,424,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,441,428,424,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,442,429,424,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,443,430,424,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,444,431,422,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,445,432,422,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,446,433,423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,447,428,423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,448,434,423,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,449,435,425,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,450,0,2364,3443,726,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 BAU Setting Each Group's Price
-10,453,BAU This Year Pretax Electricity Price by Customer Group,2985,3800,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-192-128,|||0-0-0,0,0,0,0,0,0
-10,454,Start Year Electricity Price by Customer Group,2013,3685,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,455,Last Year Additional Retail Electricity Costs per Unit Electricity Billed by Customer Group,2661,3800,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,456,Start Year Electricity Price by Customer Group,2985,3685,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,457,BAU Last Year Electricity Supplier Costs Allocated per Unit Electricity Billed by Customer Group,2985,3915,75,48,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,458,456,453,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,459,457,453,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,460,455,453,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-12,461,0,3732,3443,402,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
+10,451,BAU This Year Pretax Electricity Price by Customer Group,2985,3800,75,27,8,3,0,4,0,0,0,0,-1--1--1,255-192-128,|||0-0-0,0,0,0,0,0,0
+10,452,Start Year Electricity Price by Customer Group,2013,3685,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,453,Last Year Additional Retail Electricity Costs per Unit Electricity Billed by Customer Group,2661,3800,75,41,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,454,Start Year Electricity Price by Customer Group,2985,3685,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,455,BAU Last Year Electricity Supplier Costs Allocated per Unit Electricity Billed by Customer Group,2985,3915,75,48,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,456,454,451,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,457,455,451,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,458,453,451,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+12,459,0,3732,3443,402,22,3,135,0,12,-1,3,0,0,-1--1--1,192-255-255,|16||0-0-0,0,0,0,0,0,0
 BAU Passing Group Prices to Sector Prices
-10,462,BAU Last Year Electricity Billed by Customer Group,3435,3678,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,463,BAU Electricity Price Difference from Sector Price by Customer Group,3705,3793,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,464,BAU Five Year Average Pretax Electricity Price by Industry Category,3435,4023,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,465,BAU Average Five Year Prior Pretax Electricity Price by Industry Category,3705,4023,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,466,BAU Electricity Price Difference from Sector Price in Future Years by Industry Category,4029,4023,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-10,467,BAU This Year Pretax Electricity Price by Customer Group,3705,3678,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,468,BAU This Year Pretax Electricity Price by Sector,3705,3908,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
-10,469,BAU Electricity Billed by Customer Group,3435,3563,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,470,BAU This Year Pretax Electricity Price by Customer Group,3435,3908,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,471,BAU Average Five Year Prior Pretax Electricity Price by Sector,4029,3908,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-0-0,|||128-128-128,0,0,0,0,0,0
-1,472,464,465,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,473,465,466,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,474,467,463,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,475,468,463,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,476,469,462,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,477,470,464,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,478,471,466,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,479,BPVCaBR Boolean Price Vehicle Charging at Building Rates,1150,1670,75,40,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-1,480,479,183,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,481,Share of Vehicle Charging Electricity Billed with Homes,1150,1350,75,40,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-1,482,481,183,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,483,Transportation Sector Electricity Demand,1300,1430,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,484,Share of Vehicle Charging at Private Chargers,969,1350,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,485,483,481,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,486,484,481,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,487,BPVCaBR Boolean Price Vehicle Charging at Building Rates,1150,3920,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,488,487,427,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,489,BAU Share of Vehicle Charging Electricity Billed with Homes,1150,3600,75,40,8,3,0,0,0,0,0,0,0,0,0,0,0,0
-1,490,489,427,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,491,BAU Transportation Sector Electricity Demand,1300,3680,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-10,492,BAU Share of Vehicle Charging at Private Chargers,969,3600,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,493,491,489,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,494,492,489,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,495,One Year,535,639,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,496,495,4,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,497,495,5,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,498,MWh per BTU,1129,1504,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,499,498,183,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,500,INITIAL TIME,2083,1769,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,501,500,211,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,502,Time,1903,1769,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,503,502,211,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,504,INITIAL TIME,3145,1534,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,505,504,213,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,506,Time,3145,1624,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,507,506,213,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,508,INITIAL TIME,3775,1847,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,509,508,232,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,510,One Year,3865,1727,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,511,510,232,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,512,Time,3595,1847,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,513,512,232,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,514,One Year,535,2861,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,515,514,247,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
-1,516,514,248,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,517,MWh per BTU,1129,3760,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,518,517,427,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,519,INITIAL TIME,3145,3790,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,520,519,453,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,521,Time,3145,3880,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,522,521,453,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,523,INITIAL TIME,3775,4103,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,524,523,465,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,525,One Year,3865,3983,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,526,525,465,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,527,Time,3595,4103,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,528,527,465,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,529,One Year,1689,407,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,530,529,24,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,531,MWh per BTU,5315,372,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,532,531,105,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,533,MWh per BTU,5361,761,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,534,533,106,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,535,One Year,215,1569,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,460,BAU Last Year Electricity Billed by Customer Group,3435,3678,75,27,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,461,BAU Electricity Price Difference from Sector Price by Customer Group,3705,3793,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,462,BAU Five Year Average Pretax Electricity Price by Industry Category,3435,4023,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,463,BAU Average Five Year Prior Pretax Electricity Price by Industry Category,3705,4023,75,34,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,464,BAU Electricity Price Difference from Sector Price in Future Years by Industry Category,4029,4023,75,41,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,465,BAU This Year Pretax Electricity Price by Customer Group,3705,3678,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,466,BAU This Year Pretax Electricity Price by Sector,3705,3908,75,27,8,2,0,7,-1,0,0,0,128-128-128,192-192-192,|||128-128-128,0,0,0,0,0,0
+10,467,BAU Electricity Billed by Customer Group,3435,3563,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,468,BAU This Year Pretax Electricity Price by Customer Group,3435,3908,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,469,BAU Average Five Year Prior Pretax Electricity Price by Sector,4029,3908,75,34,8,2,0,7,-1,0,0,0,128-128-128,255-0-0,|||128-128-128,0,0,0,0,0,0
+1,470,462,463,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,471,463,464,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,472,465,461,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,473,466,461,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,474,467,460,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,475,468,462,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,476,469,464,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,477,BPVCaBR Boolean Price Vehicle Charging at Building Rates,1150,1670,75,40,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+1,478,477,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,479,Share of Vehicle Charging Electricity Billed with Homes,1150,1350,75,40,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+1,480,479,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,481,Transportation Sector Electricity Demand,1300,1430,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,482,Share of Vehicle Charging at Private Chargers,969,1350,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,483,481,479,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,484,482,479,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,485,BPVCaBR Boolean Price Vehicle Charging at Building Rates,1150,3920,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,486,485,425,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,487,BAU Share of Vehicle Charging Electricity Billed with Homes,1150,3600,75,40,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+1,488,487,425,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,489,BAU Transportation Sector Electricity Demand,1300,3680,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,490,BAU Share of Vehicle Charging at Private Chargers,969,3600,75,40,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,491,489,487,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,492,490,487,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,493,One Year,535,639,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,494,493,4,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,495,493,5,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,496,MWh per BTU,1129,1504,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,497,496,182,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,498,INITIAL TIME,2083,1769,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,499,498,210,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,500,Time,1903,1769,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,501,500,210,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,502,INITIAL TIME,3145,1534,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,503,502,212,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,504,Time,3145,1624,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,505,504,212,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,506,INITIAL TIME,3775,1847,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,507,506,231,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,508,One Year,3865,1727,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,509,508,231,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,510,Time,3595,1847,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,511,510,231,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,512,One Year,535,2861,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,513,512,246,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,514,512,247,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,515,MWh per BTU,1129,3760,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,516,515,425,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,517,INITIAL TIME,3145,3790,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,518,517,451,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,519,Time,3145,3880,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,520,519,451,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,521,INITIAL TIME,3775,4103,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,522,521,463,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,523,One Year,3865,3983,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,524,523,463,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,525,Time,3595,4103,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,526,525,463,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,527,One Year,1689,407,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,528,527,24,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,529,MWh per BTU,5315,372,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,530,529,105,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,531,MWh per BTU,5361,761,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,532,531,106,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,533,One Year,215,1569,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,534,533,180,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,535,One Year,805,1634,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,536,535,181,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,537,One Year,805,1634,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,538,537,182,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,539,One Year,1689,2629,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,540,539,267,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,541,MWh per BTU,5315,2594,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,537,One Year,1689,2629,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,538,537,266,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,539,MWh per BTU,5315,2594,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,540,539,347,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,541,MWh per BTU,5361,2983,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,542,541,348,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,543,MWh per BTU,5361,2983,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,544,543,349,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,545,One Year,215,3825,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,546,545,425,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,547,One Year,805,3890,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,548,547,426,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,549,Industrial Electricity Shifted by Hour from Load Flexibility,5800,664,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+10,543,One Year,215,3825,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,544,543,423,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,545,One Year,805,3890,75,30,8,2,1,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,546,545,424,0,1,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,547,Industrial Electricity Shifted by Hour from Load Flexibility,5800,664,75,30,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,548,547,105,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
+10,549,Data Center Electricity Shifted by Hour from Load Flexibility,5800,502,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
 1,550,549,105,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-10,551,Data Center Electricity Shifted by Hour from Load Flexibility,5800,502,75,33,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
-1,552,551,105,0,0,0,0,0,64,0,-1--1--1,,1|(0,0)|
-10,553,TCSPLT Transmission Cost Sharing Peak Load Threshold,6081,347,75,30,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
-1,554,553,148,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
-10,555,TCSPLT Transmission Cost Sharing Peak Load Threshold,6081,2569,75,30,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
-1,556,555,391,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,551,TCSPLT Transmission Cost Sharing Peak Load Threshold,6081,347,75,30,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+1,552,551,148,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,553,TCSPLT Transmission Cost Sharing Peak Load Threshold,6081,2569,75,30,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+1,554,553,390,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,555,Reliability Peak Hours Weight,6351,807,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,556,GCCSMB Generation Capacity Cost Sharing Margin Band,6081,807,75,33,8,3,0,4,0,0,0,0,-1--1--1,255-128-192,|||0-0-0,0,0,0,0,0,0
+10,557,Total Electricity Demand by Hour before Net Imports,6081,922,75,27,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,558,150,555,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,559,159,555,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,560,556,555,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,561,557,555,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,562,555,151,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+10,563,BAU Reliability Peak Hours Weight,6351,3029,75,20,8,3,0,0,0,0,0,0,0,0,0,0,0,0
+10,564,GCCSMB Generation Capacity Cost Sharing Margin Band,6081,3029,75,33,8,2,0,7,-1,0,0,0,128-128-128,255-128-192,|||128-128-128,0,0,0,0,0,0
+10,565,BAU Total Electricity Demand by Hour before Net Imports,6081,3144,75,34,8,2,0,3,-1,0,0,0,128-128-128,0-0-0,|||128-128-128,0,0,0,0,0,0
+1,566,392,563,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,567,402,563,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,568,564,563,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,569,565,563,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
+1,570,563,393,0,0,0,0,0,128,0,-1--1--1,,1|(0,0)|
 \\\---/// Sketch information - do not modify anything except names
 V300  Do not put anything below this section - it will be ignored
 *Buildings - Main
