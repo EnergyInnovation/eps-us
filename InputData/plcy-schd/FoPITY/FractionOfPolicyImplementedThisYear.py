@@ -13294,6 +13294,18 @@ PolicyElements = (
     ("Schedule 1",(2025,0),(2026,0),(2050,1)),
     ("Schedule 2",(2025,0),(2026,0),(2029,0),(2035,1),(2050,1)),
   ),
+  (("bldgs residential load flexibility"),
+    ("Schedule 1",(2025,0),(2026,0),(2050,1)),
+    ("Schedule 2",(2025,0),(2026,0),(2029,0),(2035,1),(2050,1)),
+  ),
+  (("bldgs commercial load flexibility"),
+    ("Schedule 1",(2025,0),(2026,0),(2050,1)),
+    ("Schedule 2",(2025,0),(2026,0),(2029,0),(2035,1),(2050,1)),
+  ),
+  (("trans vehicle charging load flexibility"),
+    ("Schedule 1",(2025,0),(2026,0),(2050,1)),
+    ("Schedule 2",(2025,0),(2026,0),(2029,0),(2035,1),(2050,1)),
+  ),
 )
 
 
@@ -13760,3 +13772,7 @@ if CheckForScheduleErrors() == 0:
 # NOTE (2026-12-16): 'hydgn green hydrogen requirement' and 'hydgn low carbon hydrogen requirement' (one element each) became 33 elements
 # each, 8 Sectors then 25 Industry Categories, for the 'Required Green/Low Carbon Share of Hydrogen Demand by Sector' and '... by Industry'
 # levers. The web app needs one schedule per lever row. The schedules are read by position, so keep both groups in subscript order.
+# NOTE (2026-12-22): appended 'bldgs residential load flexibility', 'bldgs commercial load flexibility' and
+# 'trans vehicle charging load flexibility' (one element each, for 'Flexible Share of Residential Electricity Load',
+# 'Flexible Share of Commercial Electricity Load' and 'Flexible Share of Vehicle Charging Electricity Load').
+# Schedules copy 'bldgs data center load flexibility'.
